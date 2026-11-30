@@ -156,3 +156,7 @@ Never commit private `fern-config.php`, filled `.env` files, AWS access keys, PE
 ## Dedicated step-by-step file
 
 For the complete phone-only instance rebuild and Fern connection procedure, use [`docs/PHONE-ONLY-EC2-REBUILD.md`](docs/PHONE-ONLY-EC2-REBUILD.md).
+
+## Active skill catalog
+
+Fern currently exposes only three Mythic skills for each playable class: `LUMBER`, `MINER`, `CRAFTSMAN`, `MARKSMAN`, and `HEALER` (15 usable skills total). `NOVICE` has no class skills until the permanent class choice is unlocked. Common, Rare, Epic, Legendary, and generated subclass skills are not available in the panel, bindings, commands, or cast validation. The class panel keeps the remaining slots empty and retains the upgrade tracks for Cooldown Reduction, Mana Usage Reduction, and Strength Enhancement. See [`docs/CONFIGURED-SKILLS-CLASSES-ROUTES.md`](docs/CONFIGURED-SKILLS-CLASSES-ROUTES.md) for the complete ID list.

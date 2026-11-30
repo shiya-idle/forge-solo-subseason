@@ -143,32 +143,6 @@ vendor:
   water-bottle-item: GLASS_BOTTLE
   level-scaled-anti-bottleneck: true
 
-combirolls:
-  enabled: true
-  ownership-file: "config/forge-combirolls.properties"
-  receipt-item: PAPER
-  craft-command: "/forge combiroll craft <material-a> <material-b>"
-  cast-command: "/forge combiroll cast <material-a> <material-b>"
-  material-order: [COPPER, IRON, GOLD, AMETHYST, DIAMOND, NETHERITE]
-  cooldown-seconds: 45
-  level-scaling: true
-  combinations:
-    copper+iron: {name: "Conductive Bulwark", rarity: COMMON, effect: BULWARK, damage: 2.0}
-    copper+gold: {name: "Fortune Current", rarity: UNCOMMON, effect: FORTUNE, damage: 2.5}
-    copper+amethyst: {name: "Resonant Coil", rarity: RARE, effect: RESONANCE, damage: 3.0}
-    copper+diamond: {name: "Prismatic Circuit", rarity: EPIC, effect: PRISM, damage: 4.0}
-    copper+netherite: {name: "Stormforged Core", rarity: MYTHIC, effect: STORM, damage: 5.0}
-    iron+gold: {name: "Gilded Bastion", rarity: UNCOMMON, effect: BASTION, damage: 3.0}
-    iron+amethyst: {name: "Crystal Guard", rarity: RARE, effect: CRYSTAL_GUARD, damage: 3.5}
-    iron+diamond: {name: "Diamond Bulwark", rarity: EPIC, effect: DIAMOND_GUARD, damage: 4.5}
-    iron+netherite: {name: "Infernal Bastion", rarity: MYTHIC, effect: INFERNAL, damage: 6.0}
-    gold+amethyst: {name: "Fortune Resonance", rarity: RARE, effect: FORTUNE_RESONANCE, damage: 4.0}
-    gold+diamond: {name: "Solar Prism", rarity: EPIC, effect: SOLAR_PRISM, damage: 5.0}
-    gold+netherite: {name: "Crown of Embers", rarity: MYTHIC, effect: EMBER_CROWN, damage: 7.0}
-    amethyst+diamond: {name: "Arcane Prism", rarity: EPIC, effect: ARCANE_PRISM, damage: 6.0}
-    amethyst+netherite: {name: "Void Resonator", rarity: MYTHIC, effect: VOID_RESONATOR, damage: 8.0}
-    diamond+netherite: {name: "Astral Breaker", rarity: LEGENDARY, effect: ASTRAL_BREAKER, damage: 10.0}
-
 ui:
   panel-title: "Forge Skills"
   rows: 2
@@ -185,27 +159,38 @@ skills:
     tree-fell-requires-claim-provider: true
     area-mine-requires-claim-provider: true
   initial-batch:
-    - heartwood-fall
-    - verdant-stride
-    - oresight
-    - runic-blast
-    - whetstone-blessing
-    - hunters-brand
-    - snaring-bolt
-    - wildroot-poultice
-    - pulse-of-life
-    - cleansing-nova
+    - lumber.mythic.0
+    - lumber.mythic.1
+    - lumber.mythic.2
+    - miner.mythic.0
+    - miner.mythic.1
+    - miner.mythic.2
+    - craftsman.mythic.0
+    - craftsman.mythic.1
+    - craftsman.mythic.2
+    - marksman.mythic.0
+    - marksman.mythic.1
+    - marksman.mythic.2
+    - healer.mythic.0
+    - healer.mythic.1
+    - healer.mythic.2
   visual-profiles:
-    heartwood-fall: nature
-    verdant-stride: nature
-    oresight: arcane
-    runic-blast: arcane
-    whetstone-blessing: impact
-    hunters-brand: shadow
-    snaring-bolt: impact
-    wildroot-poultice: radiant
-    pulse-of-life: radiant
-    cleansing-nova: radiant
+    lumber.mythic.0: nature
+    lumber.mythic.1: impact
+    lumber.mythic.2: nature
+    miner.mythic.0: arcane
+    miner.mythic.1: impact
+    miner.mythic.2: arcane
+    craftsman.mythic.0: impact
+    craftsman.mythic.1: arcane
+    craftsman.mythic.2: impact
+    marksman.mythic.0: impact
+    marksman.mythic.1: shadow
+    marksman.mythic.2: shadow
+    healer.mythic.0: radiant
+    healer.mythic.1: radiant
+    healer.mythic.2: radiant
+
 
 default-class: HEALER
 
@@ -241,74 +226,15 @@ sub-worlds:
       max-y: 120
       max-z: 32
 
-  pvp-arena:
-    enabled: true
-    world: "forge_pvp_arena"
-    environment: NORMAL
-    difficulty: NORMAL
-    allow-teleport-in: true
-    allow-teleport-out: true
-    keep-inventory: true
-    allow-building: false
-    allow-block-breaking: false
-    allow-claim-creation: false
-    allow-pvp: true
-    allow-skill-damage: true
-    friendly-fire: true
-    void-protection: true
-    respawn-in-arena: true
-    drop-inventory-on-death: false
-    restore-health-on-entry: true
-    restore-mana-on-entry: true
-    entry-cooldown-seconds: 10
-    exit-location:
-      world: "minecraft:overworld"
-      x: 0.5
-      y: 80.0
-      z: 0.5
-      yaw: 0.0
-      pitch: 0.0
-    bounds:
-      min-x: -128
-      min-y: 40
-      min-z: -128
-      max-x: 128
-      max-y: 160
-      max-z: 128
-
-  combiroll-forging:
-    enabled: true
-    world: "forge_combiroll_arena"
-    environment: NORMAL
-    difficulty: PEACEFUL
-    allow-teleport-in: true
-    allow-teleport-out: true
-    keep-inventory: true
-    allow-building: true
-    allow-block-breaking: true
-    allow-claim-creation: false
-    allow-skill-damage: false
-    allow-pvp: false
-    void-protection: true
-    bounds:
-      min-x: -64
-      min-y: 50
-      min-z: -64
-      max-x: 64
-      max-y: 140
-      max-z: 64
 
 waypoints:
   enabled: true
   public: true
-  max-public: 201
+  max-public: 65
   teleport-fee: 0
   require-permission: false
   destinations:
-    pvp: {label: "PvP Arena", world: "forge_pvp_arena", count: 70}
     class: {label: "Class Change", world: "forge_class_arena", count: 65}
-    forge: {label: "Combiroll Forging", world: "forge_combiroll_arena", count: 65}
-    cornucopia: {label: "Cornucopia Landing and Trade", world: "forge_cornucopia", count: 1}
 
 class-change-arena:
   enabled: true
@@ -358,34 +284,32 @@ custom-panel:
     row-1: [1, 2, 3, 4, 5, 6, 7, 8, 9]
     row-2: [10, 11, 12, 13, 14, 15, 16, 17, 18]
   default-bindings:
-    NOVICE:
-      1: verdant-stride
-      2: whetstone-blessing
+    NOVICE: {}
     HEALER:
-      1: pulse-of-life
-      2: cleansing-nova
-      3: wildroot-poultice
-      4: verdant-stride
+      1: healer.mythic.0
+      2: healer.mythic.1
+      3: healer.mythic.2
     MARKSMAN:
-      1: hunters-brand
-      2: snaring-bolt
-      3: oresight
+      1: marksman.mythic.0
+      2: marksman.mythic.1
+      3: marksman.mythic.2
     LUMBER:
-      1: heartwood-fall
-      2: runic-blast
-      3: whetstone-blessing
+      1: lumber.mythic.0
+      2: lumber.mythic.1
+      3: lumber.mythic.2
     MINER:
-      1: oresight
-      2: runic-blast
-      3: heartwood-fall
+      1: miner.mythic.0
+      2: miner.mythic.1
+      3: miner.mythic.2
     CRAFTSMAN:
-      1: whetstone-blessing
-      2: wildroot-poultice
-      3: pulse-of-life
+      1: craftsman.mythic.0
+      2: craftsman.mythic.1
+      3: craftsman.mythic.2
+
 
 pvp-arena:
-  enabled: true
-  world: "forge_pvp_arena"
+  enabled: false
+  world: "disabled"
   require-player-inside-bounds: true
   skill-damage-enabled: true
   allow-claim-effects: false
@@ -437,9 +361,7 @@ pvp-arena:
       damage-scale: 0.85
       defense-scale: 1.0
       mobility-scale: 1.0
-      skills:
-        1: verdant-stride
-        2: whetstone-blessing
+      skills: {}
       cooldown-indicator: radial-and-seconds
     HEALER:
       display-name: "Healer"
@@ -449,10 +371,9 @@ pvp-arena:
       defense-scale: 1.0
       mobility-scale: 1.0
       skills:
-        1: pulse-of-life
-        2: cleansing-nova
-        3: wildroot-poultice
-        4: verdant-stride
+        1: healer.mythic.0
+        2: healer.mythic.1
+        3: healer.mythic.2
       cooldown-indicator: radial-and-seconds
     MARKSMAN:
       display-name: "Marksman"
@@ -462,9 +383,9 @@ pvp-arena:
       defense-scale: 0.85
       mobility-scale: 1.1
       skills:
-        1: hunters-brand
-        2: snaring-bolt
-        3: oresight
+        1: marksman.mythic.0
+        2: marksman.mythic.1
+        3: marksman.mythic.2
       cooldown-indicator: radial-and-seconds
     LUMBER:
       display-name: "Lumber"
@@ -474,9 +395,9 @@ pvp-arena:
       defense-scale: 1.15
       mobility-scale: 0.9
       skills:
-        1: heartwood-fall
-        2: runic-blast
-        3: whetstone-blessing
+        1: lumber.mythic.0
+        2: lumber.mythic.1
+        3: lumber.mythic.2
       cooldown-indicator: radial-and-seconds
     MINER:
       display-name: "Miner"
@@ -486,9 +407,9 @@ pvp-arena:
       defense-scale: 1.1
       mobility-scale: 0.9
       skills:
-        1: oresight
-        2: runic-blast
-        3: heartwood-fall
+        1: miner.mythic.0
+        2: miner.mythic.1
+        3: miner.mythic.2
       cooldown-indicator: radial-and-seconds
     CRAFTSMAN:
       display-name: "Craftsman"
@@ -498,10 +419,12 @@ pvp-arena:
       defense-scale: 1.05
       mobility-scale: 1.0
       skills:
-        1: whetstone-blessing
-        2: wildroot-poultice
-        3: pulse-of-life
+        1: craftsman.mythic.0
+        2: craftsman.mythic.1
+        3: craftsman.mythic.2
       cooldown-indicator: radial-and-seconds
+
+
   arena-panel:
     title: "PvP Arena"
     show-kills: true

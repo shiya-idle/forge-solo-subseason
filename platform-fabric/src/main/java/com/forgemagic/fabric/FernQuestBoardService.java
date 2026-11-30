@@ -7,7 +7,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -18,36 +17,46 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.IntStream;
 
-/** Small persistent daily quest board; rewards are tangible items until the server ledger adapter exists. */
+/** Persistent daily quest board with 100 rotating combat quests and upgrade-point rewards. */
 public final class FernQuestBoardService {
     private static final String NPC_TAG = "fern_quest_board_npc";
-    private static final String QUEST_ID = "daily_zombie_hunt";
-    private static final int REQUIRED = 5;
-    private static final int REWARD_EMERALDS = 12;
-    private static final String ESCHER_QUEST_ID = "daily_escher_delver";
-    private static final int ESCHER_REQUIRED = 10;
-    private static final int ESCHER_REWARD_EMERALDS = 16;
-    private final ConcurrentHashMap<UUID, Progress> progress = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<UUID, Progress> escherProgress = new ConcurrentHashMap<>();
-    private final Path file = Path.of("config", "forge-quests.properties");
+    private static final String[] MOB_IDS = {
+            "zombie", "skeleton", "spider", "creeper", "husk", "stray", "witch", "slime", "drowned", "phantom",
+            "enderman", "blaze", "magma_cube", "piglin", "pillager", "vindicator", "guardian", "shulker", "ravager", "wither_skeleton"
+    };
+    private static final List<QuestDefinition> QUESTS = IntStream.range(0, 100)
+            .mapToObj(index -> {
+                int tier = index / MOB_IDS.length;
+                String mob = MOB_IDS[index % MOB_IDS.length];
+                int required = 3 + index * 2;
+                int points = 1 + index / 25;
+                int emeralds = 8 + index * 2;
+                String difficulty = tier == 0 ? "Initiate" : tier == 1 ? "Veteran" : tier == 2 ? "Elite" : tier == 3 ? "Mythic" : "Legendary";
+                return new QuestDefinition("fern_quest_" + String.format(java.util.Locale.ROOT, "%03d", index + 1),
+                        difficulty + " " + mob.replace('_', ' ') + " hunt", mob, required, points, emeralds);
+            }).toList();
 
-    public FernQuestBoardService() { load(); }
+    private final ConcurrentHashMap<UUID, Progress> progress = new ConcurrentHashMap<>();
+    private final Path file = Path.of("config", "forge-quests.properties");
+    private final PlayerProgressionModifiers progression;
+
+    public FernQuestBoardService() { this(null); }
+    public FernQuestBoardService(PlayerProgressionModifiers progression) { this.progression = progression; load(); }
+
+    public static int questCount() { return QUESTS.size(); }
 
     public void spawnNpc(ServerPlayer admin) {
         @SuppressWarnings("unchecked") EntityType<? extends Villager> type = (EntityType<? extends Villager>) BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse("minecraft:villager"));
         Villager npc = new Villager(type, admin.level());
-        npc.setPos(admin.getX(), admin.getY(), admin.getZ());
-        npc.setYRot(admin.getYRot());
-        npc.setCustomName(Component.literal("§b§lFern Questkeeper"));
-        npc.setCustomNameVisible(true);
-        npc.setNoAi(true);
-        npc.setPersistenceRequired();
-        npc.addTag(NPC_TAG);
-        admin.level().addFreshEntity(npc);
+        npc.setPos(admin.getX(), admin.getY(), admin.getZ()); npc.setYRot(admin.getYRot());
+        npc.setCustomName(Component.literal("§b§lFern Questkeeper")); npc.setCustomNameVisible(true);
+        npc.setNoAi(true); npc.setPersistenceRequired(); npc.addTag(NPC_TAG); admin.level().addFreshEntity(npc);
         admin.sendSystemMessage(Component.literal("§aQuestkeeper spawned. Players can right-click it or use §f/quests§a."));
     }
 
@@ -55,102 +64,75 @@ public final class FernQuestBoardService {
 
     public void onMobKill(ServerPlayer player, LivingEntity killed) {
         if (killed instanceof ServerPlayer) return;
+        QuestDefinition quest = questFor(player.getUUID());
         Identifier killedId = BuiltInRegistries.ENTITY_TYPE.getKey(killed.getType());
-        UUID playerId = player.getUUID();
-        boolean changed = false;
-        if (Identifier.parse("minecraft:zombie").equals(killedId)) {
-            Progress current = current(playerId);
-            if (!current.claimed() && current.completed() < REQUIRED) {
-                progress.put(playerId, new Progress(current.day(), current.completed() + 1, false));
-                changed = true;
-            }
+        Progress current = current(player.getUUID());
+        if (!current.claimed() && quest.mobId().equals(killedId.getPath()) && current.completed() < quest.required()) {
+            progress.put(player.getUUID(), new Progress(current.day(), current.questId(), current.completed() + 1, false));
+            save();
         }
-        if ("tid".equals(killed.level().dimension().identifier().getNamespace())
-                && killed.getType().getCategory() == MobCategory.MONSTER) {
-            Progress current = currentEscher(playerId);
-            if (!current.claimed() && current.completed() < ESCHER_REQUIRED) {
-                escherProgress.put(playerId, new Progress(current.day(), current.completed() + 1, false));
-                changed = true;
-            }
-        }
-        if (changed) save();
     }
 
     public void show(ServerPlayer player) {
+        QuestDefinition quest = questFor(player.getUUID());
         Progress state = current(player.getUUID());
-        player.sendSystemMessage(Component.literal("§b§lFERN QUEST BOARD §8— §7Daily"));
-        player.sendSystemMessage(Component.literal("§3Daily First Hunt §8| §fDefeat 5 zombies §8| §eReward: 12 emeralds"));
-        player.sendSystemMessage(Component.literal("§7Progress: §f" + Math.min(REQUIRED, state.completed()) + "/" + REQUIRED));
+        player.sendSystemMessage(Component.literal("§b§lFERN QUEST BOARD §8— §7" + QUESTS.size() + " rotating quests"));
+        player.sendSystemMessage(Component.literal("§3" + quest.label() + " §8| §fDefeat " + quest.required() + " " + quest.mobId().replace('_', ' ') + "s"));
+        player.sendSystemMessage(Component.literal("§7Progress: §f" + Math.min(quest.required(), state.completed()) + "/" + quest.required()
+                + " §8| §eReward: " + quest.emeralds() + " emeralds §8+ §d" + quest.upgradePoints() + " upgrade point(s)"));
         if (state.claimed()) {
-            player.sendSystemMessage(Component.literal("§aReward claimed today. New daily quest arrives at 00:00 UTC."));
-        } else if (state.completed() >= REQUIRED) {
-            player.sendSystemMessage(Component.literal("§a[ CLAIM 12 EMERALDS ]")
-                    .withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand("/quests claim " + QUEST_ID))));
+            player.sendSystemMessage(Component.literal("§aReward claimed today. The quest rotates at 00:00 UTC."));
+        } else if (state.completed() >= quest.required()) {
+            player.sendSystemMessage(Component.literal("§a[ CLAIM REWARD ]")
+                    .withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand("/quests claim " + quest.id()))));
         } else {
-            player.sendSystemMessage(Component.literal("§7Keep hunting. Progress is saved across restarts."));
-        }
-        Progress dungeon = currentEscher(player.getUUID());
-        player.sendSystemMessage(Component.literal("§5Escher Delver §8| §fDefeat 10 dungeon monsters §8| §eReward: 16 emeralds"));
-        player.sendSystemMessage(Component.literal("§7Progress: §f" + Math.min(ESCHER_REQUIRED, dungeon.completed()) + "/" + ESCHER_REQUIRED));
-        if (dungeon.claimed()) {
-            player.sendSystemMessage(Component.literal("§aEscher Delver reward claimed today."));
-        } else if (dungeon.completed() >= ESCHER_REQUIRED) {
-            player.sendSystemMessage(Component.literal("§a[ CLAIM 16 EMERALDS ]")
-                    .withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand("/quests claim " + ESCHER_QUEST_ID))));
-        } else {
-            player.sendSystemMessage(Component.literal("§7Only monster kills inside an Escher `tid:` dimension count."));
+            player.sendSystemMessage(Component.literal("§7Keep going. Use §f/quests§7 to check progress anytime."));
         }
     }
 
     public boolean claim(ServerPlayer player, String questId) {
-        if (QUEST_ID.equals(questId)) return claim(player, progress, REQUIRED, REWARD_EMERALDS, "Daily First Hunt");
-        if (ESCHER_QUEST_ID.equals(questId)) return claim(player, escherProgress, ESCHER_REQUIRED, ESCHER_REWARD_EMERALDS, "Escher Delver");
-        {
-            player.sendSystemMessage(Component.literal("§cUnknown quest. Open §f/quests§c."));
+        QuestDefinition quest = questFor(player.getUUID());
+        if (!quest.id().equals(questId)) {
+            player.sendSystemMessage(Component.literal("§cThat quest is not your currently assigned quest."));
             return false;
         }
-    }
-
-    private boolean claim(ServerPlayer player, ConcurrentHashMap<UUID, Progress> tracker, int required, int rewardCount, String label) {
-        Progress state = current(player.getUUID(), tracker);
-        if (state.claimed() || state.completed() < required) {
+        Progress state = current(player.getUUID());
+        if (state.claimed() || state.completed() < quest.required()) {
             player.sendSystemMessage(Component.literal("§cQuest is incomplete or already claimed."));
             return false;
         }
-        state = new Progress(state.day(), state.completed(), true);
-        tracker.put(player.getUUID(), state);
-        save();
-        ItemStack reward = new ItemStack(Items.EMERALD, rewardCount);
+        progress.put(player.getUUID(), new Progress(state.day(), state.questId(), state.completed(), true));
+        if (progression != null) progression.awardUpgradePoints(player.getUUID(), quest.upgradePoints());
+        ItemStack reward = new ItemStack(Items.EMERALD, quest.emeralds());
         FernItemBindingService.bind(reward, player.getUUID(), false);
         if (!player.getInventory().add(reward)) player.drop(reward, false, net.minecraft.util.Prediction.SERVER_ONLY);
-        player.sendSystemMessage(Component.literal("§aQuest complete: §f" + label + "§a — received §f" + rewardCount + " emeralds§a."));
+        save();
+        player.sendSystemMessage(Component.literal("§aQuest complete: §f" + quest.label() + " §a— received §f" + quest.emeralds()
+                + " emeralds §aand §d" + quest.upgradePoints() + " upgrade point(s)§a."));
         return true;
+    }
+
+    private QuestDefinition questFor(UUID id) {
+        long day = LocalDate.now(ZoneOffset.UTC).toEpochDay();
+        return QUESTS.get((int) Math.floorMod(day, QUESTS.size()));
     }
 
     public void save() {
         try {
-            Files.createDirectories(file.getParent());
-            Properties properties = new Properties();
-            progress.forEach((uuid, value) -> properties.setProperty(uuid.toString(), value.day() + "," + value.completed() + "," + value.claimed()));
-            escherProgress.forEach((uuid, value) -> properties.setProperty("escher." + uuid, value.day() + "," + value.completed() + "," + value.claimed()));
+            Files.createDirectories(file.getParent()); Properties properties = new Properties();
+            progress.forEach((uuid, value) -> properties.setProperty(uuid.toString(), value.day() + "," + value.questId() + "," + value.completed() + "," + value.claimed()));
             Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-            try (OutputStream out = Files.newOutputStream(tmp)) { properties.store(out, "Fern daily quest progress"); }
+            try (OutputStream out = Files.newOutputStream(tmp)) { properties.store(out, "Fern rotating quest progress"); }
             try { Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE); }
             catch (java.nio.file.AtomicMoveNotSupportedException ignored) { Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING); }
         } catch (Exception error) { ForgeSoloFabric.LOGGER.warn("Could not save Fern quest progress", error); }
     }
 
     private Progress current(UUID id) {
-        return current(id, progress);
-    }
-
-    private Progress currentEscher(UUID id) {
-        return current(id, escherProgress);
-    }
-
-    private Progress current(UUID id, ConcurrentHashMap<UUID, Progress> tracker) {
         String today = LocalDate.now(ZoneOffset.UTC).toString();
-        return tracker.compute(id, (key, old) -> old == null || !old.day().equals(today) ? new Progress(today, 0, false) : old);
+        QuestDefinition quest = questFor(id);
+        return progress.compute(id, (key, old) -> old == null || !old.day().equals(today) || !old.questId().equals(quest.id())
+                ? new Progress(today, quest.id(), 0, false) : old);
     }
 
     private void load() {
@@ -159,17 +141,14 @@ public final class FernQuestBoardService {
             Properties p = new Properties(); p.load(in);
             for (String key : p.stringPropertyNames()) {
                 try {
-                    String[] parts = p.getProperty(key, "").split(",");
-                    if (parts.length == 3) {
-                        boolean escher = key.startsWith("escher.");
-                        UUID id = UUID.fromString(escher ? key.substring("escher.".length()) : key);
-                        Progress value = new Progress(parts[0], Math.max(0, Integer.parseInt(parts[1])), Boolean.parseBoolean(parts[2]));
-                        (escher ? escherProgress : progress).put(id, value);
-                    }
+                    UUID id = UUID.fromString(key); String[] parts = p.getProperty(key, "").split(",");
+                    if (parts.length == 4) progress.put(id, new Progress(parts[0], parts[1], Math.max(0, Integer.parseInt(parts[2])), Boolean.parseBoolean(parts[3])));
+                    else if (parts.length == 3) progress.put(id, new Progress(parts[0], "", Math.max(0, Integer.parseInt(parts[1])), Boolean.parseBoolean(parts[2])));
                 } catch (RuntimeException ignored) { }
             }
         } catch (Exception error) { ForgeSoloFabric.LOGGER.warn("Could not load Fern quest progress", error); }
     }
 
-    private record Progress(String day, int completed, boolean claimed) { }
+    private record QuestDefinition(String id, String label, String mobId, int required, int upgradePoints, int emeralds) { }
+    private record Progress(String day, String questId, int completed, boolean claimed) { }
 }

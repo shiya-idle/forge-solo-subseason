@@ -22,19 +22,29 @@ public final class BedrockFormService {
 
     private BedrockFormService() { }
 
-    public static boolean showSkillPanel(ServerPlayer player, List<SkillDefinition> skills, Consumer<String> onSkill) {
+    public static boolean showSkillPanel(ServerPlayer player, List<SkillDefinition> skills, int upgradePoints,
+                                         double cooldownReduction, double manaReduction, double strengthEnhancement,
+                                         Consumer<String> onAction) {
         if (skills == null || skills.isEmpty()) return false;
 
         String className = classNameFrom(skills.getFirst().id());
         String content = "Tap an ability to cast. Mana and cooldowns are checked by the server.\n"
-                + "Crouch and tap your class weapon to reopen, or use /skills panel.\n\n"
+                + "Upgrade points: " + upgradePoints + "\n"
+                + String.format(Locale.ROOT, "CDR %.3f · MU %.3f · STR %.3f\n\n", cooldownReduction, manaReduction, strengthEnhancement)
                 + skills.stream()
                 .map(skill -> "§b" + skill.displayName() + "§r — " + skill.description())
                 .collect(Collectors.joining("\n\n"));
-        List<String> labels = skills.stream().map(BedrockFormService::skillButtonLabel).toList();
-        List<String> images = skills.stream().map(skill -> ICON_ROOT + iconFor(skill.action())).toList();
+        List<String> labels = new java.util.ArrayList<>(skills.stream().map(BedrockFormService::skillButtonLabel).toList());
+        labels.add("Upgrade CDR (+0.005)");
+        labels.add("Upgrade Mana Usage (+0.007)");
+        labels.add("Upgrade Strength (+0.03)");
+        List<String> images = new java.util.ArrayList<>(skills.stream().map(skill -> ICON_ROOT + iconFor(skill.action())).toList());
+        images.add(ICON_ROOT + "arcane.png"); images.add(ICON_ROOT + "nature.png"); images.add(ICON_ROOT + "impact.png");
         return showButtons(player, "✦ " + className + " SKILL DECK", content, labels, images, index -> {
-            if (index >= 0 && index < skills.size()) onSkill.accept(skills.get(index).id());
+            if (index >= 0 && index < skills.size()) onAction.accept("cast:" + skills.get(index).id());
+            else if (index == skills.size()) onAction.accept("upgrade:cooldown");
+            else if (index == skills.size() + 1) onAction.accept("upgrade:mana");
+            else if (index == skills.size() + 2) onAction.accept("upgrade:strength");
         });
     }
 

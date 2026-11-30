@@ -1,6 +1,6 @@
 # Fern Fabric Server Bundle
 
-This is the verified Fern add-on bundle for Minecraft 26.3. The Fabric mod JAR was built successfully with Java 25. It includes the Fern skills, mana, thirst, claims, vendor, Combirolls, public waypoints, Java client companion, Bedrock fallback, and one-million-block border policy.
+This is the verified Fern add-on bundle for Minecraft 26.3. The Fabric mod JAR was built successfully with Java 25. It includes Fern's 15-skill Mythic-only catalog (three skills per playable class), mana, thirst, claims, vendor, Combirolls, public waypoints, Java client companion, Bedrock fallback, and one-million-block border policy.
 
 This archive includes the Fabric server launcher and the exact Fabric API JAR used by the verified build. It does not include third-party Chunky/Geyser/Floodgate JARs, which must be added separately if those features are needed.
 
@@ -50,3 +50,6 @@ JAVA_HOME=/path/to/java-25 ./gradlew clean build --no-daemon
 ```
 
 The resulting Fabric build completed successfully. The server mod JAR is the file in `mods/`, not the `-sources.jar` artifact.
+
+
+The active class catalog contains exactly three Mythic skills for each playable class. Novice has no class skills, and Common, Rare, Epic, Legendary, and generated subclass skills are not exposed.

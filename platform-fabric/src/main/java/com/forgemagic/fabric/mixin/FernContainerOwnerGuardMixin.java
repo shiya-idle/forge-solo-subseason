@@ -20,17 +20,17 @@ public abstract class FernContainerOwnerGuardMixin {
 
     @Inject(method = "clicked", at = @At("HEAD"), cancellable = true)
     private void fern$guardForeignBoundItems(int slotIndex, int button, ContainerInput input, Player player, CallbackInfo callback) {
-        if (!(player instanceof ServerPlayer) || player.level().dimension().identifier().getPath().equals("forge_cornucopia")) return;
+        if (!(player instanceof ServerPlayer)) return;
         ItemStack carried = getCarried();
         if (!FernItemBindingService.isOwnedByOrUnbound(carried, player.getUUID())) {
-            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§cThis item belongs to another player. Item transfers are only allowed in Cornucopia."));
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§cThis item belongs to another player and cannot be transferred here."));
             callback.cancel();
             return;
         }
         if (slotIndex < 0 || slotIndex >= slots.size()) return;
         ItemStack clicked = slots.get(slotIndex).getItem();
         if (!FernItemBindingService.isOwnedByOrUnbound(clicked, player.getUUID())) {
-            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§cThis item belongs to another player. Item transfers are only allowed in Cornucopia."));
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§cThis item belongs to another player and cannot be transferred here."));
             callback.cancel();
         }
     }

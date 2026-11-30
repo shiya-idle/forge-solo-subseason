@@ -20,7 +20,7 @@ Durable seed persistence, class-change Hall UI, reveal animation, cohort storage
 
 `SkillTier`, `SkillDefinition`, `ManaState`, and `SkillMath` implement the specified mana maximum, capped mana cost, effect scaling, cooldown scaling, and 40% cooldown floor. Tests cover the formulas and rarity behavior.
 
-The 75 route skills, skill wand, cooldown storage, effects, action-bar UI, and Bedrock forms remain open.
+The 15 Mythic skills, skill wand, cooldown storage, effects, action-bar UI, and Bedrock forms remain open.
 
 ## Tests
 

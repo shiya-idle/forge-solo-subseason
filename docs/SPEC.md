@@ -1,3 +1,5 @@
+> **Obsolete skill design notice (current Fern behavior):** The historical multi-tier route, beginner-skill, and subclass sections in this document are archival. The active implementation exposes only three Mythic skills per playable class (15 total); `NOVICE` has no class skills, and lower-tier/subclass skills are not usable. See `docs/CONFIGURED-SKILLS-CLASSES-ROUTES.md`.
+
 # 6. THE DESIGN BIBLE (owner's decisions)
 
 ## 6.1 Pillars

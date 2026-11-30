@@ -137,7 +137,7 @@ The service boundaries should be:
 
 ## Class and weapon route integration
 
-The current class route catalog has five permanent classes and 15 route skills per class. External weapons should not create an independent second class system.
+The current class route catalog has five permanent classes and 3 Mythic skills per class. External weapons should not create an independent second class system.
 
 Recommended rules:
 

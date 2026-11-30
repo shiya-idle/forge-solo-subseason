@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-**Vanilla-safe skill redesign, offline-owner base purge defense, and Termux test layout.** Skill definitions now carry named actions and descriptions tied to normal Minecraft mechanics. The catalog covers 75 route skills and 270 subclass skill slots without client mods, one-shot kills, invulnerability, or class-bypass claims. `/baseguard set <1-64>` persists a base region; while its owner is offline, destructive block actions, interaction, fire, pistons, and explosions are blocked.
+**Vanilla-safe skill redesign, offline-owner base purge defense, and Termux test layout.** Skill definitions now carry named actions and descriptions tied to normal Minecraft mechanics. The catalog covers 15 Mythic skills and no usable subclass skill slots without client mods, one-shot kills, invulnerability, or class-bypass claims. `/baseguard set <1-64>` persists a base region; while its owner is offline, destructive block actions, interaction, fire, pistons, and explosions are blocked.
 
 ## Termux layout
 

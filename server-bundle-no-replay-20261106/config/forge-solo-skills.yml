@@ -185,27 +185,38 @@ skills:
     tree-fell-requires-claim-provider: true
     area-mine-requires-claim-provider: true
   initial-batch:
-    - heartwood-fall
-    - verdant-stride
-    - oresight
-    - runic-blast
-    - whetstone-blessing
-    - hunters-brand
-    - snaring-bolt
-    - wildroot-poultice
-    - pulse-of-life
-    - cleansing-nova
+    - lumber.mythic.0
+    - lumber.mythic.1
+    - lumber.mythic.2
+    - miner.mythic.0
+    - miner.mythic.1
+    - miner.mythic.2
+    - craftsman.mythic.0
+    - craftsman.mythic.1
+    - craftsman.mythic.2
+    - marksman.mythic.0
+    - marksman.mythic.1
+    - marksman.mythic.2
+    - healer.mythic.0
+    - healer.mythic.1
+    - healer.mythic.2
   visual-profiles:
-    heartwood-fall: nature
-    verdant-stride: nature
-    oresight: arcane
-    runic-blast: arcane
-    whetstone-blessing: impact
-    hunters-brand: shadow
-    snaring-bolt: impact
-    wildroot-poultice: radiant
-    pulse-of-life: radiant
-    cleansing-nova: radiant
+    lumber.mythic.0: nature
+    lumber.mythic.1: impact
+    lumber.mythic.2: nature
+    miner.mythic.0: arcane
+    miner.mythic.1: impact
+    miner.mythic.2: arcane
+    craftsman.mythic.0: impact
+    craftsman.mythic.1: arcane
+    craftsman.mythic.2: impact
+    marksman.mythic.0: impact
+    marksman.mythic.1: shadow
+    marksman.mythic.2: shadow
+    healer.mythic.0: radiant
+    healer.mythic.1: radiant
+    healer.mythic.2: radiant
+
 
 default-class: HEALER
 
@@ -357,30 +368,28 @@ custom-panel:
     row-1: [1, 2, 3, 4, 5, 6, 7, 8, 9]
     row-2: [10, 11, 12, 13, 14, 15, 16, 17, 18]
   default-bindings:
-    NOVICE:
-      1: verdant-stride
-      2: whetstone-blessing
+    NOVICE: {}
     HEALER:
-      1: pulse-of-life
-      2: cleansing-nova
-      3: wildroot-poultice
-      4: verdant-stride
+      1: healer.mythic.0
+      2: healer.mythic.1
+      3: healer.mythic.2
     MARKSMAN:
-      1: hunters-brand
-      2: snaring-bolt
-      3: oresight
+      1: marksman.mythic.0
+      2: marksman.mythic.1
+      3: marksman.mythic.2
     LUMBER:
-      1: heartwood-fall
-      2: runic-blast
-      3: whetstone-blessing
+      1: lumber.mythic.0
+      2: lumber.mythic.1
+      3: lumber.mythic.2
     MINER:
-      1: oresight
-      2: runic-blast
-      3: heartwood-fall
+      1: miner.mythic.0
+      2: miner.mythic.1
+      3: miner.mythic.2
     CRAFTSMAN:
-      1: whetstone-blessing
-      2: wildroot-poultice
-      3: pulse-of-life
+      1: craftsman.mythic.0
+      2: craftsman.mythic.1
+      3: craftsman.mythic.2
+
 
 pvp-arena:
   enabled: true
@@ -436,9 +445,7 @@ pvp-arena:
       damage-scale: 0.85
       defense-scale: 1.0
       mobility-scale: 1.0
-      skills:
-        1: verdant-stride
-        2: whetstone-blessing
+      skills: {}
       cooldown-indicator: radial-and-seconds
     HEALER:
       display-name: "Healer"
@@ -448,10 +455,9 @@ pvp-arena:
       defense-scale: 1.0
       mobility-scale: 1.0
       skills:
-        1: pulse-of-life
-        2: cleansing-nova
-        3: wildroot-poultice
-        4: verdant-stride
+        1: healer.mythic.0
+        2: healer.mythic.1
+        3: healer.mythic.2
       cooldown-indicator: radial-and-seconds
     MARKSMAN:
       display-name: "Marksman"
@@ -461,9 +467,9 @@ pvp-arena:
       defense-scale: 0.85
       mobility-scale: 1.1
       skills:
-        1: hunters-brand
-        2: snaring-bolt
-        3: oresight
+        1: marksman.mythic.0
+        2: marksman.mythic.1
+        3: marksman.mythic.2
       cooldown-indicator: radial-and-seconds
     LUMBER:
       display-name: "Lumber"
@@ -473,9 +479,9 @@ pvp-arena:
       defense-scale: 1.15
       mobility-scale: 0.9
       skills:
-        1: heartwood-fall
-        2: runic-blast
-        3: whetstone-blessing
+        1: lumber.mythic.0
+        2: lumber.mythic.1
+        3: lumber.mythic.2
       cooldown-indicator: radial-and-seconds
     MINER:
       display-name: "Miner"
@@ -485,9 +491,9 @@ pvp-arena:
       defense-scale: 1.1
       mobility-scale: 0.9
       skills:
-        1: oresight
-        2: runic-blast
-        3: heartwood-fall
+        1: miner.mythic.0
+        2: miner.mythic.1
+        3: miner.mythic.2
       cooldown-indicator: radial-and-seconds
     CRAFTSMAN:
       display-name: "Craftsman"
@@ -497,10 +503,12 @@ pvp-arena:
       defense-scale: 1.05
       mobility-scale: 1.0
       skills:
-        1: whetstone-blessing
-        2: wildroot-poultice
-        3: pulse-of-life
+        1: craftsman.mythic.0
+        2: craftsman.mythic.1
+        3: craftsman.mythic.2
       cooldown-indicator: radial-and-seconds
+
+
   arena-panel:
     title: "PvP Arena"
     show-kills: true

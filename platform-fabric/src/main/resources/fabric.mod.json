@@ -9,7 +9,7 @@
   "environment": "*",
   "entrypoints": {
     "main": ["com.forgemagic.fabric.ForgeSoloFabric", "com.forgemagic.fabric.TomatEconomyEntrypoint"],
-    "client": ["com.forgemagic.fabric.client.ForgeSoloClient", "com.forgemagic.fabric.client.TomatTradeClient"]
+    "client": ["com.forgemagic.fabric.client.ForgeSoloClient"]
   },
   "mixins": ["forge_solo.mixins.json"],
   "depends": {

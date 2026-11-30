@@ -19,8 +19,8 @@
 | Mob kill bounties | All supported common passive, hostile, aquatic, elite, and boss mobs have server-side fallback bounties; config overrides are supported |
 | Anti-monopoly bounty controls | Complete: low bounty schedule, chunk/hour diminishing, grinder rate reset per minute, player cap, server cap, and 20% player-share cap |
 | Anti-entity cramming | Complete: loaded chunks are checked every configured interval; 15 non-player living mobs triggers removal, with named/tamed protection enabled by default |
-| Route skill catalog | Complete data-driven registry: 5 playable classes × 5 route tiers × 3 skills = 75 definitions |
-| Subclass catalog | Complete data-driven registry: 5 classes × 9 domains × 3 tiers = 135 definitions / 270 subclass skill slots |
+| Route skill catalog | Complete data-driven registry: 5 playable classes × 3 Mythic skills = 15 usable definitions |
+| Subclass catalog | Removed from the usable catalog; no subclass skills are returned or bindable |
 | Skill runtime | Generic mana/cooldown runtime accepts every catalog definition; `/skills` reports the selected class catalog |
 | Class runtime | Permanent class selection and basic server listeners are active; full class-specific effect breadth remains |
 | Season clock and route roll | Core logic complete; durable route repository and Hall database reveal remain |
@@ -35,7 +35,7 @@ No online server can have zero risk. This pass removes the identified implementa
 
 ## Still incomplete
 
-The full prompt remains incomplete in these high-scope areas: real claims-plugin adapter, live Z.com PostgreSQL adapter/migration execution, transaction history/audit dashboard, full effect implementation for all generated skills, durable route/subclass/player progression, orb seller atomic purchase UI, Boombai loan lifecycle, bank/central bank, full quests, zones/fatigue, ascension/Soul Gods, market/contracts/companies, opt-in PvP, teleport/homes, moderation/admin dashboards, and Geyser/Floodgate forms.
+The full prompt remains incomplete in these high-scope areas: real claims-plugin adapter, live Z.com PostgreSQL adapter/migration execution, transaction history/audit dashboard, full effect implementation for the three Mythic skills, durable player progression, orb seller atomic purchase UI, Boombai loan lifecycle, bank/central bank, full quests, zones/fatigue, ascension/Soul Gods, market/contracts/companies, opt-in PvP, teleport/homes, moderation/admin dashboards, and Geyser/Floodgate forms.
 
 ## Loophole tally
 

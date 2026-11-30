@@ -3,8 +3,6 @@ package com.forgemagic.fabric;
 import com.forgemagic.api.ClassId;
 import com.forgemagic.api.ManaState;
 import com.forgemagic.api.SkillDefinition;
-import com.forgemagic.armaments.ArmamentCatalog;
-import com.forgemagic.armaments.WeaponDefinition;
 import com.forgemagic.claims.ImmutableClaimsService;
 import com.forgemagic.claims.ThreeFactorConfirmation;
 import com.forgemagic.skills.ContentCatalog;
@@ -65,10 +63,9 @@ public final class ForgeSoloFabric implements ModInitializer {
     private boolean claimStorageReady;
     private final PlayerProgressionModifiers progression = new PlayerProgressionModifiers();
     private final ForgeVendorService vendor = new ForgeVendorService(progression);
-    private final CombirollService combirolls = new CombirollService();
     private final CraftsmanWorkbench craftsman = new CraftsmanWorkbench(skillRuntime);
     private final FernEliteMobService eliteMobs = new FernEliteMobService();
-    private final FernQuestBoardService questBoard = new FernQuestBoardService();
+    private final FernQuestBoardService questBoard = new FernQuestBoardService(progression);
     private final FernWaypointService waypoints = new FernWaypointService();
     private final ThirstService thirst = new ThirstService();
     private final FernMusicService music = new FernMusicService();
@@ -99,7 +96,7 @@ public final class ForgeSoloFabric implements ModInitializer {
         BuildingCodeCatalog.loadInto(claims);
         new FabricClaimsGuard(claims).register();
         targeting = new PvpTargetingEngine(config);
-        effects = new FabricSkillEffects(skillRuntime, config, claims, targeting);
+        effects = new FabricSkillEffects(skillRuntime, config, claims, targeting, progression);
         ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
             if (entity instanceof ServerPlayer player) FernItemBindingService.bindInventory(player);
             return true;
@@ -133,7 +130,7 @@ public final class ForgeSoloFabric implements ModInitializer {
             adminPolicy.apply(server, player);
             progression.restore(player);
             skillRuntime.setCooldownReduction(player.getUUID(), progression.cooldownReduction(player.getUUID()));
-            ClassWeaponService.grantIfMissing(player, classFor(player));
+            skillRuntime.setManaUsageReduction(player.getUUID(), progression.manaUsageReduction(player.getUUID()));
             if (!BedrockCompatibility.isBedrockPlayer(player.getUUID()) && server.isDedicatedServer()) {
                 pendingCompanions.put(player.getUUID(), new PendingCompanion(java.util.UUID.randomUUID().toString(), System.currentTimeMillis() + 15_000L));
             } else if (!server.isDedicatedServer()) {
@@ -148,18 +145,11 @@ public final class ForgeSoloFabric implements ModInitializer {
         });
         UseItemCallback.EVENT.register((player, level, hand) -> {
             if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
-            if (!FernItemBindingService.canUseOutsideTradeWorld(serverPlayer.getItemInHand(hand), serverPlayer)) {
-                serverPlayer.sendSystemMessage(Component.literal("§cThis item is bound to another player. Ownership can only change in Cornucopia."));
-                return InteractionResult.FAIL;
-            }
             if (craftsman.use(serverPlayer, serverPlayer.getItemInHand(hand))) return InteractionResult.SUCCESS;
             if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
             if (thirst.drinkWaterBottle(serverPlayer)) return InteractionResult.SUCCESS;
             thirst.splashWaterPotion(serverPlayer);
             ClassId clazz = classFor(serverPlayer);
-            if (serverPlayer.isShiftKeyDown() && ClassWeaponService.isClassWeapon(clazz, serverPlayer.getMainHandItem())) {
-                return showPanel(serverPlayer) > 0 ? InteractionResult.SUCCESS : InteractionResult.FAIL;
-            }
             if (serverPlayer.isShiftKeyDown() && serverPlayer.getMainHandItem().isEmpty()
                     && isClassArena(serverPlayer)) {
                 return showClassChangePanel(serverPlayer) > 0 ? InteractionResult.SUCCESS : InteractionResult.FAIL;
@@ -220,6 +210,8 @@ public final class ForgeSoloFabric implements ModInitializer {
                     .then(Commands.literal("close").executes(ctx -> { ctx.getSource().getPlayerOrException().sendSystemMessage(Component.literal("§7Forge panel closed.")); return 1; }))
                     .then(Commands.literal("cast").then(Commands.argument("skill", StringArgumentType.word())
                             .executes(ctx -> cast(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "skill")))))
+                    .then(Commands.literal("upgrade").then(Commands.argument("track", StringArgumentType.word())
+                            .executes(ctx -> upgrade(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "track")))))
                     .then(Commands.literal("mana").then(Commands.argument("enabled", BoolArgumentType.bool())
                             .executes(ctx -> setManaHud(ctx.getSource().getPlayerOrException(), BoolArgumentType.getBool(ctx, "enabled")))))
                     .then(Commands.literal("bind").then(Commands.argument("slot", IntegerArgumentType.integer(1, 18))
@@ -242,9 +234,7 @@ public final class ForgeSoloFabric implements ModInitializer {
                             .executes(ctx -> {
                                 ServerPlayer player = ctx.getSource().getPlayerOrException();
                                 String value = StringArgumentType.getString(ctx, "category");
-                                if (value.equalsIgnoreCase("class") || value.equalsIgnoreCase("pvp") || value.equalsIgnoreCase("forge") || value.equalsIgnoreCase("cornucopia")
-                                        || value.equalsIgnoreCase("dungeon") || value.equalsIgnoreCase("escher")
-                                        || value.matches("(?i)(class|pvp|forge|cornucopia|dungeon)-\\d{3}")) {
+                                if (value.equalsIgnoreCase("class") || value.matches("(?i)class-\\d{3}")) {
                                     return teleportWaypoint(player, value) ? 1 : 0;
                                 }
                                 waypoints.list(player, value);
@@ -281,20 +271,6 @@ public final class ForgeSoloFabric implements ModInitializer {
                                     .then(Commands.argument("item", StringArgumentType.word())
                                     .then(Commands.argument("amount", IntegerArgumentType.integer(1, 64))
                                             .executes(ctx -> vendor.buy(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "item"), IntegerArgumentType.getInteger(ctx, "amount")) ? 1 : 0)))))
-                    .then(Commands.literal("combiroll")
-                            .then(Commands.literal("spawn")
-                                    .requires(source -> source.isPlayer() && source.getServer().getPlayerList().isOp(((ServerPlayer) source.getEntity()).nameAndId()))
-                                    .executes(ctx -> { combirolls.spawn(ctx.getSource().getPlayerOrException()); return 1; }))
-                            .then(Commands.literal("list").executes(ctx -> { combirolls.list(ctx.getSource().getPlayerOrException()); return 1; }))
-                            .then(Commands.literal("menu").executes(ctx -> { combirolls.menu(ctx.getSource().getPlayerOrException()); return 1; }))
-                            .then(Commands.literal("craft")
-                                    .then(Commands.argument("materialA", StringArgumentType.word())
-                                    .then(Commands.argument("materialB", StringArgumentType.word())
-                                            .executes(ctx -> combirolls.craft(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "materialA"), StringArgumentType.getString(ctx, "materialB")) ? 1 : 0)))))
-                            .then(Commands.literal("cast")
-                                    .then(Commands.argument("materialA", StringArgumentType.word())
-                                    .then(Commands.argument("materialB", StringArgumentType.word())
-                                            .executes(ctx -> combirolls.cast(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "materialA"), StringArgumentType.getString(ctx, "materialB")) ? 1 : 0))))
                     .then(Commands.literal("drink").executes(ctx -> drink(ctx.getSource().getPlayerOrException())))
                     .then(Commands.literal("difficulty")
                             .requires(source -> source.isPlayer() && source.getServer().getPlayerList().isOp(((ServerPlayer) source.getEntity()).nameAndId()))
@@ -308,7 +284,7 @@ public final class ForgeSoloFabric implements ModInitializer {
         });
         ServerTickEvents.END_SERVER_TICK.register(this::tick);
         ServerLifecycleEvents.SERVER_STARTED.register(this::applyWorldBorder);
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> { if (claimStorage != null) claimStorage.save(claims); vendor.save(); combirolls.save(); questBoard.save(); });
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> { if (claimStorage != null) claimStorage.save(claims); vendor.save(); questBoard.save(); });
         LOGGER.info("Forge Solo Subseason Fabric {} initialized; loaded claims={}, claim storage ready={}", config.version(), Math.max(0, loadedClaims), claimStorageReady);
     }
 
@@ -342,7 +318,6 @@ public final class ForgeSoloFabric implements ModInitializer {
                     }
                 }
             }
-            if (server.getTickCount() % 20 == 0) ClassWeaponService.grantIfMissing(player, classFor(player));
             if (server.getTickCount() % 20 == 0) FernItemBindingService.bindInventory(player);
             skillRuntime.regenerate(id, config.manaRegenPerSecond() / 2.0);
             if (BedrockCompatibility.isBedrockPlayer(id)) {
@@ -424,25 +399,21 @@ public final class ForgeSoloFabric implements ModInitializer {
         if (clazz == ClassId.NOVICE) {
             return showClassChangePanel(player);
         }
-        WeaponDefinition weapon = ClassWeaponService.weaponFor(player, clazz);
-        if (weapon == null) {
-            player.sendSystemMessage(Component.literal("§cYou need your Fern class weapon before opening its skill panel."));
-            return 0;
-        }
-        if (!weapon.allowedInWorld(player.level().dimension().identifier().toString())) {
-            player.sendSystemMessage(Component.literal("§cThis weapon's abilities are disabled in the current world."));
-            return 0;
-        }
-        var skills = ArmamentCatalog.panelSkills(weapon, ContentCatalog.routeSkills(clazz));
+        var skills = ContentCatalog.routeSkills(clazz);
         if (BedrockCompatibility.isBedrockPlayer(player.getUUID())
-                && BedrockFormService.showSkillPanel(player, skills, skillId -> cast(player, skillId))) {
+                && BedrockFormService.showSkillPanel(player, skills, progression.upgradePoints(player.getUUID()),
+                progression.cooldownReduction(player.getUUID()), progression.manaUsageReduction(player.getUUID()),
+                progression.strengthEnhancement(player.getUUID()), action -> panelAction(player, action))) {
             return 1;
         }
         if (readyCompanions.containsKey(player.getUUID())
                 && ServerPlayNetworking.canSend(player, ForgeSoloPayloads.PANEL_OPEN_TYPE)) {
             String skillIds = skills.stream().map(SkillDefinition::id).collect(Collectors.joining(","));
-            String definitionId = weapon == null ? "fern:unknown" : weapon.id();
-            ServerPlayNetworking.send(player, new ForgeSoloPayloads.PanelOpenPayload(clazz.name() + "|" + definitionId + "|" + skillIds));
+            String panelData = String.join("|", clazz.name(), Integer.toString(progression.upgradePoints(player.getUUID())),
+                    String.format(java.util.Locale.ROOT, "%.3f", progression.cooldownReduction(player.getUUID())),
+                    String.format(java.util.Locale.ROOT, "%.3f", progression.manaUsageReduction(player.getUUID())),
+                    String.format(java.util.Locale.ROOT, "%.3f", progression.strengthEnhancement(player.getUUID())), skillIds);
+            ServerPlayNetworking.send(player, new ForgeSoloPayloads.PanelOpenPayload(panelData));
             return 1;
         }
         player.sendSystemMessage(Component.literal("§2§l✦ FORGE / SKILL DECK")
@@ -456,6 +427,7 @@ public final class ForgeSoloFabric implements ModInitializer {
             player.sendSystemMessage(clickable("§8[ §b" + String.format(java.util.Locale.ROOT, "%02d", i + 1)
                     + " §8] §f" + skill.displayName() + " §a▶ CAST", "/skills cast " + skill.id(), skill.description()));
         }
+        showUpgradeLines(player);
         player.sendSystemMessage(Component.literal("§8────────────────────────────────────────"));
         player.sendSystemMessage(clickable("§8[ CLOSE DECK ]", "/skills close", "Close the skill deck."));
         return 1;
@@ -488,12 +460,8 @@ public final class ForgeSoloFabric implements ModInitializer {
     private int showPlayerMenu(ServerPlayer player) {
         player.sendSystemMessage(Component.literal("§2§lFERN MENU §8— §fClick an option"));
         player.sendSystemMessage(clickable("§a[ SKILLS ]", "/skills panel", "Open your clickable skill panel"));
-        player.sendSystemMessage(clickable("§b[ CORNUCOPIA / TRADE ]", "/waypoint cornucopia", "Go to the shared landing and trade world"));
-        player.sendSystemMessage(clickable("§5[ ESCHER DUNGEON ]", "/waypoint dungeon", "Enter the Escher dungeon; use /fern return to return to the main world"));
         player.sendSystemMessage(clickable("§3[ QUEST BOARD ]", "/quests", "View your daily quest progress"));
         player.sendSystemMessage(clickable("§b[ CLASS CHANGE ]", "/waypoint class", "Travel to the Class Change Arena"));
-        player.sendSystemMessage(clickable("§c[ PVP ARENA ]", "/waypoint pvp", "Travel to the PvP Arena"));
-        player.sendSystemMessage(clickable("§d[ COMBIROLLS ]", "/forge combiroll menu", "Craft or cast Combirolls"));
         player.sendSystemMessage(clickable("§6[ VENDOR ]", "/forge shop list", "Open the Forge Vendor stock"));
         if (!isMainWorld(player)) player.sendSystemMessage(clickable("§e[ RETURN TO MAIN WORLD ]", "/fern return", "Choose Last Seen Place or World Spawn"));
         player.sendSystemMessage(clickable("§8[ CLOSE ]", "/skills close", "Close the Fern menu"));
@@ -555,10 +523,35 @@ public final class ForgeSoloFabric implements ModInitializer {
         return player.level().dimension().identifier().toString().equals("minecraft:overworld");
     }
     private int showClassStatus(ServerPlayer player) { ClassId clazz = classFor(player); if (clazz != ClassId.NOVICE) { player.sendSystemMessage(Component.literal("§aYour class is §f" + clazz.name() + "§a.")); return 1; } long remain = playerClasses.remainingTicks(player.getUUID()); player.sendSystemMessage(Component.literal("§eClass selection unlocks after three connected Minecraft days. Remaining: §f" + remain + " ticks§e.")); return 1; }
-    private int chooseClass(ServerPlayer player, String value) { ClassId chosen; try { chosen = ClassId.valueOf(value.toUpperCase(java.util.Locale.ROOT)); } catch (IllegalArgumentException error) { player.sendSystemMessage(Component.literal("§cUnknown class. Choose HEALER, MINER, MARKSMAN, LUMBER, or CRAFTSMAN.")); return 0; } if (!playerClasses.choose(player, chosen)) { player.sendSystemMessage(Component.literal("§cYou cannot choose that class yet, or you already have a permanent class.")); return 0; } ClassWeaponService.grantIfMissing(player, chosen); player.sendSystemMessage(Component.literal("§aClass selected: §f" + chosen.name() + "§a.")); return 1; }
+    private int chooseClass(ServerPlayer player, String value) { ClassId chosen; try { chosen = ClassId.valueOf(value.toUpperCase(java.util.Locale.ROOT)); } catch (IllegalArgumentException error) { player.sendSystemMessage(Component.literal("§cUnknown class. Choose HEALER, MINER, MARKSMAN, LUMBER, or CRAFTSMAN.")); return 0; } if (!playerClasses.choose(player, chosen)) { player.sendSystemMessage(Component.literal("§cYou cannot choose that class yet, or you already have a permanent class.")); return 0; } player.sendSystemMessage(Component.literal("§aClass selected: §f" + chosen.name() + "§a. Your three mythic skills are now unlocked.")); showPanel(player); return 1; }
     private int bind(ServerPlayer player, int slot, String skillId) { if (ContentCatalog.routeSkills(classFor(player)).stream().noneMatch(skill -> skill.id().equals(skillId))) { player.sendSystemMessage(Component.literal("§cUnknown skill id.")); return 0; } bindings.computeIfAbsent(player.getUUID(), ignored -> new ConcurrentHashMap<>()).put(slot, skillId); player.sendSystemMessage(Component.literal("§aBound §f" + skillId + " §ato slot §f" + slot + "§a.")); return 1; }
     private int unbind(ServerPlayer player, int slot) { Map<Integer, String> playerBindings = bindings.get(player.getUUID()); if (playerBindings != null) playerBindings.remove(slot); player.sendSystemMessage(Component.literal("§7Cleared skill slot §f" + slot + "§7.")); return 1; }
-    private int cast(ServerPlayer player, String skillId) { ClassId clazz = classFor(player); WeaponDefinition weapon = ClassWeaponService.weaponFor(player, clazz); if (weapon == null) { player.sendSystemMessage(Component.literal("§cYou need your Fern class weapon to cast class skills.")); return 0; } if (!weapon.allowedInWorld(player.level().dimension().identifier().toString())) { player.sendSystemMessage(Component.literal("§cThis weapon's abilities are disabled in the current world.")); return 0; } var routeSkills = ContentCatalog.routeSkills(clazz); SkillDefinition skill = routeSkills.stream().filter(candidate -> candidate.id().equals(skillId)).findFirst().orElse(null); if (skill == null || !ArmamentCatalog.panelSkills(weapon, routeSkills).contains(skill)) { player.sendSystemMessage(Component.literal("§cThat skill is not mapped to your Fern weapon.")); return 0; } skillRuntime.setCooldownReduction(player.getUUID(), progression.cooldownReduction(player.getUUID())); return effects.cast(player, skill, adminPolicy.playerLevel(player), adminPolicy.skillLevel(player)) ? 1 : 0; }
+    private int cast(ServerPlayer player, String skillId) { ClassId clazz = classFor(player); var routeSkills = ContentCatalog.routeSkills(clazz); SkillDefinition skill = routeSkills.stream().filter(candidate -> candidate.id().equals(skillId)).findFirst().orElse(null); if (skill == null) { player.sendSystemMessage(Component.literal("§cThat skill is not available for your class.")); return 0; } skillRuntime.setCooldownReduction(player.getUUID(), progression.cooldownReduction(player.getUUID())); skillRuntime.setManaUsageReduction(player.getUUID(), progression.manaUsageReduction(player.getUUID())); return effects.cast(player, skill, adminPolicy.playerLevel(player), adminPolicy.skillLevel(player)) ? 1 : 0; }
+    private int upgrade(ServerPlayer player, String track) {
+        PlayerProgressionModifiers.UpgradeType type = switch (track.toLowerCase(java.util.Locale.ROOT)) {
+            case "cooldown", "cdr" -> PlayerProgressionModifiers.UpgradeType.COOLDOWN;
+            case "mana", "mu", "mana_usage" -> PlayerProgressionModifiers.UpgradeType.MANA;
+            case "strength", "power", "s" -> PlayerProgressionModifiers.UpgradeType.STRENGTH;
+            default -> null;
+        };
+        if (type == null) { player.sendSystemMessage(Component.literal("§cChoose cooldown, mana, or strength.")); return 0; }
+        if (!progression.spendUpgradePoint(player.getUUID(), type)) {
+            player.sendSystemMessage(Component.literal("§cYou need at least 1 upgrade point.")); return 0;
+        }
+        skillRuntime.setCooldownReduction(player.getUUID(), progression.cooldownReduction(player.getUUID()));
+        skillRuntime.setManaUsageReduction(player.getUUID(), progression.manaUsageReduction(player.getUUID()));
+        player.sendSystemMessage(Component.literal("§aUpgrade applied. §f" + upgradeSummary(player)));
+        showPanel(player);
+        return 1;
+    }
+    private void panelAction(ServerPlayer player, String action) { if (action.startsWith("cast:")) cast(player, action.substring(5)); else if (action.startsWith("upgrade:")) upgrade(player, action.substring(8)); }
+    private String upgradeSummary(ServerPlayer player) { return "points=" + progression.upgradePoints(player.getUUID()) + " · CDR=" + String.format(java.util.Locale.ROOT, "%.3f", progression.cooldownReduction(player.getUUID())) + " · MU=" + String.format(java.util.Locale.ROOT, "%.3f", progression.manaUsageReduction(player.getUUID())) + " · Strength=" + String.format(java.util.Locale.ROOT, "%.3f", progression.strengthEnhancement(player.getUUID())); }
+    private void showUpgradeLines(ServerPlayer player) {
+        player.sendSystemMessage(Component.literal("§d§lUPGRADES §8— §fPoints: " + progression.upgradePoints(player.getUUID())));
+        player.sendSystemMessage(clickable("§b[ + COOLDOWN ] §7(0.005)", "/skills upgrade cooldown", "1 point = 0.005 cooldown reduction"));
+        player.sendSystemMessage(clickable("§a[ + MANA USAGE ] §7(0.007)", "/skills upgrade mana", "1 point = 0.007 mana usage reduction"));
+        player.sendSystemMessage(clickable("§c[ + STRENGTH ] §7(0.03)", "/skills upgrade strength", "1 point = 0.03 strength enhancement"));
+    }
     private int setManaHud(ServerPlayer player, boolean enabled) { settings.put(player.getUUID(), new PlayerSettings(enabled)); player.sendSystemMessage(Component.literal(enabled ? "§aMana indicator enabled." : "§7Mana indicator disabled.")); return 1; }
     private void sendLegacyHud(ServerPlayer player) { player.sendSystemMessage(Component.literal("§c❤ " + healthText(player) + " §b✦ " + manaText(player) + " §3💧 " + thirst.bar(player.getUUID())), true); }
     private ClassId classFor(ServerPlayer player) { ClassId granted = adminPolicy.classFor(player, ClassId.NOVICE); return granted != ClassId.NOVICE ? granted : java.util.Optional.ofNullable(playerClasses.get(player.getUUID())).orElse(ClassId.NOVICE); }
@@ -573,9 +566,9 @@ public final class ForgeSoloFabric implements ModInitializer {
             binds.append(playerBindings.getOrDefault(slot, ""));
         }
         QualityProfile profile = quality.getOrDefault(player.getUUID(), QualityProfile.MEDIUM);
-        return String.format(java.util.Locale.ROOT, "1|%.2f|%.2f|%.2f|100.0|%s|%s|%s|%s",
+        return String.format(java.util.Locale.ROOT, "1|%.2f|%.2f|%.2f|100.0|%s|%s|%s",
                 mana, maxMana, thirst.value(player.getUUID()), classFor(player).name(),
-                profile.name().toLowerCase(java.util.Locale.ROOT), binds, combirolls.hudStatus(player));
+                profile.name().toLowerCase(java.util.Locale.ROOT), binds);
     }
     private String healthText(ServerPlayer player) { return String.format("%.0f/%.0f", player.getHealth(), player.getMaxHealth()); }
     private String manaText(ServerPlayer player) { ManaState state = skillRuntime.mana(player.getUUID()); if (state == null) return "100/100"; return String.format("%.0f/%.0f", state.current(), state.maximum()); }

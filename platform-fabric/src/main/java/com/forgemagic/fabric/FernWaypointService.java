@@ -12,28 +12,24 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Public server-side access points for Fern's dedicated arenas. */
+/** Public server-side access points for Fern's remaining class-change arena. */
 public final class FernWaypointService {
-    public static final int MAX_PUBLIC_WAYPOINTS = 202;
+    public static final int MAX_PUBLIC_WAYPOINTS = 65;
     private final Map<String, Waypoint> waypoints = new LinkedHashMap<>();
 
     public FernWaypointService() {
-        generate("pvp", "PvP Arena", "forge_pvp_arena", 70, -128, 128, 40, 160);
         generate("class", "Class Change", "forge_class_arena", 65, -32, 32, 50, 120);
-        generate("forge", "Combiroll Forging", "forge_combiroll_arena", 65, -64, 64, 50, 140);
-        generate("cornucopia", "Cornucopia Landing and Trade", "forge_cornucopia", 1, 0, 0, 50, 120);
-        waypoints.put("dungeon-001", new Waypoint("dungeon-001", "Escher Dungeon Entrance", "tid:layer_1", 0, 55, 0));
     }
 
     public void list(ServerPlayer player, String filter) {
         String normalized = filter == null ? "" : filter.toLowerCase(Locale.ROOT);
-        player.sendSystemMessage(Component.literal("§dFern Waypoints §8— §f202 public access points"));
+        player.sendSystemMessage(Component.literal("§dFern Waypoints §8— §f65 public access points"));
         int shown = 0;
         for (Waypoint waypoint : waypoints.values()) {
             if (!normalized.isEmpty() && !waypoint.id().startsWith(normalized)) continue;
             player.sendSystemMessage(Component.literal("§e" + waypoint.id() + " §7— §f" + waypoint.label() + " §8(" + waypoint.worldId() + ")"));
             if (++shown >= 40) {
-                player.sendSystemMessage(Component.literal("§7Showing 40 results. Filter with §f/waypoints pvp§7, §f/waypoints class§7, §f/waypoints forge§7, §f/waypoints cornucopia§7, or §f/waypoints dungeon§7."));
+                player.sendSystemMessage(Component.literal("§7Showing 40 results. Filter with §f/waypoints class§7."));
                 break;
             }
         }
@@ -66,10 +62,6 @@ public final class FernWaypointService {
     private String alias(String requested) {
         String value = requested == null ? "" : requested.toLowerCase(Locale.ROOT);
         if (value.equals("class")) return "class-001";
-        if (value.equals("pvp")) return "pvp-001";
-        if (value.equals("forge") || value.equals("combiroll")) return "forge-001";
-        if (value.equals("cornucopia") || value.equals("spawnland")) return "cornucopia-001";
-        if (value.equals("dungeon") || value.equals("escher")) return "dungeon-001";
         return value;
     }
 

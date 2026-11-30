@@ -84,7 +84,7 @@ public record FabricSkillConfig(
                 (int) bounded(number(effects, "max-target-radius", 12), 2, 32),
                 bounded(number(pvp, "potency-scale", 0.6), 0.0, 1.0),
                 bool(arena, "enabled", true),
-                string(arena, "world", "forge_pvp_arena"),
+                string(arena, "world", "disabled"),
                 (int) bounded(number(castIdentifier, "max-target-range", 12), 2, 32),
                 bounded(number(arenaVisuals, "ring-radius", 1.35), 0.35, 4.0),
                 bounded(number(mana, "regen-per-second", 2.0), 0.0, 20.0),
@@ -97,7 +97,7 @@ public record FabricSkillConfig(
         );
     }
 
-    public static FabricSkillConfig defaults() { return new FabricSkillConfig("1", true, true, 1.0, 160, true, true, 20, 1.6, true, true, true, true, 1200, 12, 0.6, true, "forge_pvp_arena", 12, 1.35, 2.0, true, ClassId.HEALER, true, 0.0, 0.0, 1_000_000.0); }
+    public static FabricSkillConfig defaults() { return new FabricSkillConfig("1", true, true, 1.0, 160, true, true, 20, 1.6, true, true, true, true, 1200, 12, 0.6, false, "disabled", 12, 1.35, 2.0, true, ClassId.HEALER, true, 0.0, 0.0, 1_000_000.0); }
     private static Map<?, ?> map(Object value) { return value instanceof Map<?, ?> map ? map : Map.of(); }
     private static String string(Map<?, ?> map, String key, String fallback) { Object value = map.get(key); return value == null ? fallback : String.valueOf(value); }
     private static boolean bool(Map<?, ?> map, String key, boolean fallback) { Object value = map.get(key); return value == null ? fallback : Boolean.parseBoolean(String.valueOf(value)); }

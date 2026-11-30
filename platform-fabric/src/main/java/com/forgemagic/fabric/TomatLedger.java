@@ -14,9 +14,7 @@ import java.util.UUID;
 
 /** Durable centavo ledger. One centavo is TMT 0.01; wallet/account names match the shared ledger convention. */
 public final class TomatLedger {
-    public static final String MARKET_ACCOUNT = "SYSTEM:MARKET";
     public static final long MAX_BALANCE = 9_000_000_000_000_000L;
-    private static final long STARTER_MARKET_TREASURY_CENTAVOS = 10_000_000L;
     private final Path path;
     private final Map<String, Long> balances = new HashMap<>();
     private final Map<String, String> transactions = new HashMap<>();
@@ -27,16 +25,6 @@ public final class TomatLedger {
     public TomatLedger(Path path) {
         this.path = path;
         load();
-        synchronized (this) {
-            if (!balances.containsKey(MARKET_ACCOUNT)) {
-                balances.put(MARKET_ACCOUNT, STARTER_MARKET_TREASURY_CENTAVOS);
-                try { persist(); }
-                catch (IOException error) {
-                    balances.remove(MARKET_ACCOUNT);
-                    throw new IllegalStateException("Could not initialize the Tomat market treasury", error);
-                }
-            }
-        }
     }
 
     public synchronized long balance(UUID player) { return balance(account(player)); }

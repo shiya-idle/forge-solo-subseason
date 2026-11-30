@@ -11,8 +11,6 @@ public final class ForgeSoloClientState {
     private static volatile String className = "NOVICE";
     private static volatile String quality = "medium";
     private static volatile String[] bindings = new String[18];
-    private static volatile String combiroll = "none";
-    private static volatile int combirollCooldown;
     private static volatile long lastSnapshotMillis;
 
     private ForgeSoloClientState() { }
@@ -35,11 +33,6 @@ public final class ForgeSoloClientState {
                 }
             }
             bindings = nextBindings;
-            if (parts.length >= 9 && !parts[8].isEmpty()) {
-                String[] combirollParts = parts[8].split("~", -1);
-                combiroll = combirollParts[0];
-                combirollCooldown = combirollParts.length > 1 ? Math.max(0, Integer.parseInt(combirollParts[1])) : 0;
-            }
             lastSnapshotMillis = System.currentTimeMillis();
         } catch (RuntimeException ignored) {
             // A malformed snapshot must never break the client render loop.
@@ -53,7 +46,5 @@ public final class ForgeSoloClientState {
     public static String className() { return className; }
     public static String quality() { return quality; }
     public static String[] bindings() { return Arrays.copyOf(bindings, bindings.length); }
-    public static String combiroll() { return combiroll; }
-    public static int combirollCooldown() { return combirollCooldown; }
     public static boolean fresh() { return System.currentTimeMillis() - lastSnapshotMillis < 5000L; }
 }

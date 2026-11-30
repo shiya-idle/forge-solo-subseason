@@ -141,14 +141,6 @@ public abstract class ForgeSoloClientHud {
             drawSkillBindings(graphics, client, x, y, compact, bindings, currentClass);
         }
 
-        String combiroll = ForgeSoloClientState.combiroll();
-        if (!"none".equals(combiroll)) {
-            String status = ForgeSoloClientState.combirollCooldown() > 0
-                    ? "COOLDOWN " + ForgeSoloClientState.combirollCooldown() + "s"
-                    : "READY";
-            String footer = fit(client, "COMBIROLL  /  " + combiroll + "  ·  " + status, width - 20);
-            graphics.text(client.font, Component.literal(footer), x + 10, y + height - 14, 0xFFD9C5FF);
-        }
     }
 
     private static void drawSkillBindings(GuiGraphicsExtractor graphics, Minecraft client, int x, int y,
