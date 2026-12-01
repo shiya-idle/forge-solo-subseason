@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
@@ -80,6 +81,21 @@ public final class FernPlayerLifecycleService {
         }
         save();
         return roll;
+    }
+
+    /** Performs and persists a ten-draw bundle as one synchronized state transition. */
+    public synchronized List<GachaService.Roll> tenDraw(UUID id) {
+        GachaService.PlayerState state = state(id);
+        GachaService.TenDraw bundle = GachaService.tenDraw(ThreadLocalRandom.current(), state);
+        gacha.put(id, bundle.state());
+        for (GachaService.Roll roll : bundle.rolls()) {
+            if (roll.arcanaTalent() != null) arcana.computeIfAbsent(id, ignored -> new HashSet<>()).add(roll.arcanaTalent().id());
+            if (roll.outcome() == GachaService.Outcome.PERSONAL_SUBWORLD) {
+                pendingSubworldEntitlements.merge(id, 1, Integer::sum);
+            }
+        }
+        save();
+        return bundle.rolls();
     }
 
     public synchronized Set<String> arcana(UUID id) {

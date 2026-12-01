@@ -44,6 +44,22 @@ class GachaAndArcanaTest {
         assertEquals(0, GachaService.consumeRoll(state).rollsAvailable());
     }
 
+    @Test
+    void tenDrawConsumesExactlyTenAndKeepsArcanaRarePerDraw() {
+        var state = new GachaService.PlayerState(true, false, 0, 10);
+        var bundle = GachaService.tenDraw(new FixedRandom(0), state);
+        assertEquals(10, bundle.rolls().size());
+        assertEquals(0, bundle.state().rollsAvailable());
+        assertTrue(bundle.rolls().stream().allMatch(roll -> roll.outcome() == GachaService.Outcome.ARCANA));
+    }
+
+    @Test
+    void tenDrawRejectsPartialBundlesWithoutChangingInputState() {
+        var state = new GachaService.PlayerState(true, false, 0, 9);
+        assertThrows(IllegalStateException.class, () -> GachaService.tenDraw(new FixedRandom(0), state));
+        assertEquals(9, state.rollsAvailable());
+    }
+
     private record FixedRandom(int value) implements RandomGenerator {
         @Override public int nextInt(int bound) { return Math.floorMod(value, bound); }
         @Override public long nextLong() { return value; }

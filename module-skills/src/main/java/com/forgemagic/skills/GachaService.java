@@ -29,6 +29,9 @@ public final class GachaService {
 
     public record Grant(PlayerState state, int rollsGranted, String reason) { }
     public record Roll(Outcome outcome, ArcanaCatalog.Talent arcanaTalent) { }
+    public record TenDraw(List<Roll> rolls, PlayerState state) {
+        public TenDraw { rolls = List.copyOf(rolls); }
+    }
 
     public static Grant grantFirstJoin(PlayerState state) {
         Objects.requireNonNull(state, "state");
@@ -63,6 +66,23 @@ public final class GachaService {
         ArcanaCatalog.Talent talent = selected == Outcome.ARCANA
                 ? ArcanaCatalog.all().get(random.nextInt(ArcanaCatalog.all().size())) : null;
         return new Roll(selected, talent);
+    }
+
+    /** Performs exactly ten independent draws and computes the final state atomically. */
+    public static TenDraw tenDraw(RandomGenerator random, PlayerState state) {
+        Objects.requireNonNull(random, "random");
+        Objects.requireNonNull(state, "state");
+        if (state.rollsAvailable() < 10) throw new IllegalStateException("ten gacha rolls required");
+        List<Roll> rolls = new java.util.ArrayList<>(10);
+        int bonusRolls = 0;
+        for (int i = 0; i < 10; i++) {
+            Roll roll = roll(random, state);
+            rolls.add(roll);
+            if (roll.outcome() == Outcome.ONE_REROLL) bonusRolls++;
+        }
+        PlayerState next = new PlayerState(state.firstJoinRollsGranted(), state.hourRollGranted(),
+                state.connectedMillis(), state.rollsAvailable() - 10 + bonusRolls);
+        return new TenDraw(rolls, next);
     }
 
     public static PlayerState consumeRoll(PlayerState state) {

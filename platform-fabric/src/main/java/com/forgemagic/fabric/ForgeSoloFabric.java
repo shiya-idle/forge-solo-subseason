@@ -220,7 +220,9 @@ public final class ForgeSoloFabric implements ModInitializer {
             dispatcher.register(Commands.literal("gacha")
                     .executes(ctx -> showGacha(ctx.getSource().getPlayerOrException()))
                     .then(Commands.literal("roll")
-                            .executes(ctx -> rollGacha(ctx.getSource().getPlayerOrException()))));
+                            .executes(ctx -> rollGacha(ctx.getSource().getPlayerOrException())))
+                    .then(Commands.literal("ten")
+                            .executes(ctx -> tenDrawGacha(ctx.getSource().getPlayerOrException()))));
             dispatcher.register(Commands.literal("arcana")
                     .executes(ctx -> showArcana(ctx.getSource().getPlayerOrException()))
                     .then(Commands.literal("use")
@@ -433,7 +435,7 @@ public final class ForgeSoloFabric implements ModInitializer {
     private int showGacha(ServerPlayer player) {
         GachaService.PlayerState state = lifecycle.state(player.getUUID());
         player.sendSystemMessage(Component.literal("§d§lFERN GACHA §8— §fAvailable rolls: §e" + state.rollsAvailable()));
-        player.sendSystemMessage(Component.literal("§7First join grants 3 rolls; one connected hour grants 1 more. Paid rerolls are fulfilled only by a trusted redeem integration."));
+        player.sendSystemMessage(Component.literal("§7First join grants 3 rolls; one connected hour grants 1 more. Use §f/gacha ten§7 for an atomic ten-draw bundle. Paid rerolls are fulfilled only by a trusted redeem integration."));
         player.sendSystemMessage(Component.literal("§8Odds: §dArcana 0.05% §8| §bDiamond armor 40% §8| §e+1 reroll 35% §8| §7Netherite armor 14.95% §8| §a2 skill points 5% §8| §6Personal subworld entitlement 5%"));
         if (!lifecycle.arcana(player.getUUID()).isEmpty()) {
             player.sendSystemMessage(Component.literal("§dUnlocked Arcana: §f" + String.join(", ", lifecycle.arcana(player.getUUID()))));
@@ -448,6 +450,23 @@ public final class ForgeSoloFabric implements ModInitializer {
             player.sendSystemMessage(Component.literal("§cYou have no gacha rolls available."));
             return 0;
         }
+        announceGachaRoll(player, roll);
+        return 1;
+    }
+    private int tenDrawGacha(ServerPlayer player) {
+        java.util.List<GachaService.Roll> rolls;
+        try {
+            rolls = lifecycle.tenDraw(player.getUUID());
+        } catch (IllegalStateException error) {
+            player.sendSystemMessage(Component.literal("§cYou need 10 available gacha rolls for a ten-draw bundle."));
+            return 0;
+        }
+        player.sendSystemMessage(Component.literal("§d§lTEN-DRAW RESULTS §8— §fArcana remains a 0.05% chance per draw."));
+        for (GachaService.Roll roll : rolls) announceGachaRoll(player, roll);
+        player.sendSystemMessage(Component.literal("§7Ten draws completed atomically. Any +1 reroll results were added after the bundle."));
+        return 1;
+    }
+    private void announceGachaRoll(ServerPlayer player, GachaService.Roll roll) {
         switch (roll.outcome()) {
             case ARCANA -> player.sendSystemMessage(Component.literal("§d✦ ARCANA WON: §f" + roll.arcanaTalent().displayName()
                     + "§d — unlocked permanently."));
@@ -457,7 +476,6 @@ public final class ForgeSoloFabric implements ModInitializer {
             case TWO_TIMES_SKILL_UPGRADE -> { progression.awardUpgradePoints(player.getUUID(), 2); player.sendSystemMessage(Component.literal("§a✦ Two upgrade points granted.")); }
             case PERSONAL_SUBWORLD -> player.sendSystemMessage(Component.literal("§6✦ Personal subworld entitlement recorded. The removed subworld gameplay is not activated until a future server design explicitly restores it."));
         }
-        return 1;
     }
     private int showArcana(ServerPlayer player) {
         var unlocked = lifecycle.arcana(player.getUUID());
