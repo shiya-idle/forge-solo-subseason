@@ -6,7 +6,9 @@ import com.forgemagic.api.SkillDefinition;
 import com.forgemagic.claims.ImmutableClaimsService;
 import com.forgemagic.claims.ThreeFactorConfirmation;
 import com.forgemagic.skills.ContentCatalog;
+import com.forgemagic.skills.GachaService;
 import com.forgemagic.skills.SkillRuntime;
+import com.forgemagic.mobs.AfkKickPolicy;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -33,6 +35,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -69,6 +72,7 @@ public final class ForgeSoloFabric implements ModInitializer {
     private final FernWaypointService waypoints = new FernWaypointService();
     private final ThirstService thirst = new ThirstService();
     private final FernMusicService music = new FernMusicService();
+    private final FernPlayerLifecycleService lifecycle = new FernPlayerLifecycleService();
     private FernAdminPolicy adminPolicy;
     private final PlayerClassService playerClasses = new PlayerClassService();
     private final Map<UUID, Long> classArenaMissingNoticeAt = new ConcurrentHashMap<>();
@@ -106,6 +110,7 @@ public final class ForgeSoloFabric implements ModInitializer {
             else if (entity.getKillCredit() instanceof ServerPlayer killer) questBoard.onMobKill(killer, entity);
         });
         UseEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
+            if (player instanceof ServerPlayer serverPlayer) lifecycle.markActivity(serverPlayer);
             if (player instanceof ServerPlayer serverPlayer && questBoard.isQuestNpc(entity)) {
                 questBoard.show(serverPlayer);
                 return InteractionResult.SUCCESS;
@@ -129,6 +134,11 @@ public final class ForgeSoloFabric implements ModInitializer {
             ServerPlayer player = handler.getPlayer();
             adminPolicy.apply(server, player);
             progression.restore(player);
+            GachaService.Grant firstJoin = lifecycle.onJoin(player);
+            if (firstJoin.rollsGranted() > 0) {
+                player.sendSystemMessage(Component.literal("§aFern welcome gift: §f" + firstJoin.rollsGranted()
+                        + " free gacha rolls§a. Use §f/gacha§a to view or §f/gacha roll§a to claim one."));
+            }
             skillRuntime.setCooldownReduction(player.getUUID(), progression.cooldownReduction(player.getUUID()));
             skillRuntime.setManaUsageReduction(player.getUUID(), progression.manaUsageReduction(player.getUUID()));
             if (!BedrockCompatibility.isBedrockPlayer(player.getUUID()) && server.isDedicatedServer()) {
@@ -140,11 +150,13 @@ public final class ForgeSoloFabric implements ModInitializer {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             UUID id = handler.getPlayer().getUUID();
             music.clear(id);
+            lifecycle.onDisconnect(id);
             pendingCompanions.remove(id);
             readyCompanions.remove(id);
         });
         UseItemCallback.EVENT.register((player, level, hand) -> {
             if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
+            lifecycle.markActivity(serverPlayer);
             if (craftsman.use(serverPlayer, serverPlayer.getItemInHand(hand))) return InteractionResult.SUCCESS;
             if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
             if (thirst.drinkWaterBottle(serverPlayer)) return InteractionResult.SUCCESS;
@@ -204,6 +216,10 @@ public final class ForgeSoloFabric implements ModInitializer {
                     .then(Commands.literal("claim")
                             .then(Commands.argument("quest", StringArgumentType.word())
                                     .executes(ctx -> questBoard.claim(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "quest")) ? 1 : 0))));
+            dispatcher.register(Commands.literal("gacha")
+                    .executes(ctx -> showGacha(ctx.getSource().getPlayerOrException()))
+                    .then(Commands.literal("roll")
+                            .executes(ctx -> rollGacha(ctx.getSource().getPlayerOrException()))));
             dispatcher.register(Commands.literal("skills")
                     .executes(ctx -> showPanel(ctx.getSource().getPlayerOrException()))
                     .then(Commands.literal("panel").executes(ctx -> showPanel(ctx.getSource().getPlayerOrException())))
@@ -301,6 +317,20 @@ public final class ForgeSoloFabric implements ModInitializer {
         for (ServerPlayer player : tickPlayers) {
             UUID id = player.getUUID();
             playerClasses.tick(player, 10L);
+            if (server.getTickCount() % 20 == 0) {
+                GachaService.Grant playtime = lifecycle.recordConnectedSecond(player);
+                if (playtime.rollsGranted() > 0) {
+                    player.sendSystemMessage(Component.literal("§bFern playtime reward: §f+" + playtime.rollsGranted()
+                            + " gacha roll§b earned after one hour of connected playtime."));
+                }
+                AfkKickPolicy.Decision afkDecision = lifecycle.afkDecision(player);
+                if (afkDecision == AfkKickPolicy.Decision.WARN) {
+                    player.sendSystemMessage(Component.literal("§eYou have been inactive for four minutes. Move or interact within one minute to avoid being kicked."));
+                } else if (afkDecision == AfkKickPolicy.Decision.KICK) {
+                    player.connection.disconnect(Component.literal("You were kicked for five minutes of inactivity."));
+                    continue;
+                }
+            }
             if (!adminPolicy.isGranted(player) && classFor(player) == ClassId.NOVICE && playerClasses.needsArenaArrival(id)) {
                 if (waypoints.isWorldLoaded(server, "forge_class_arena")) {
                     classArenaMissingNoticeAt.remove(id);
@@ -393,6 +423,44 @@ public final class ForgeSoloFabric implements ModInitializer {
         }
         LOGGER.info("Broadcast notice: {} — {}", title, message);
         return 1;
+    }
+    private int showGacha(ServerPlayer player) {
+        GachaService.PlayerState state = lifecycle.state(player.getUUID());
+        player.sendSystemMessage(Component.literal("§d§lFERN GACHA §8— §fAvailable rolls: §e" + state.rollsAvailable()));
+        player.sendSystemMessage(Component.literal("§7First join grants 3 rolls; one connected hour grants 1 more. Paid rerolls are fulfilled only by a trusted redeem integration."));
+        player.sendSystemMessage(Component.literal("§8Odds: §dArcana 0.05% §8| §bDiamond armor 40% §8| §e+1 reroll 35% §8| §7Netherite armor 14.95% §8| §a2 skill points 5% §8| §6Personal subworld entitlement 5%"));
+        if (!lifecycle.arcana(player.getUUID()).isEmpty()) {
+            player.sendSystemMessage(Component.literal("§dUnlocked Arcana: §f" + String.join(", ", lifecycle.arcana(player.getUUID()))));
+        }
+        return 1;
+    }
+    private int rollGacha(ServerPlayer player) {
+        GachaService.Roll roll;
+        try {
+            roll = lifecycle.roll(player.getUUID());
+        } catch (IllegalStateException error) {
+            player.sendSystemMessage(Component.literal("§cYou have no gacha rolls available."));
+            return 0;
+        }
+        switch (roll.outcome()) {
+            case ARCANA -> player.sendSystemMessage(Component.literal("§d✦ ARCANA WON: §f" + roll.arcanaTalent().displayName()
+                    + "§d — unlocked permanently."));
+            case DIAMOND_ARMOR -> { grantArmor(player, false); player.sendSystemMessage(Component.literal("§b✦ Diamond armor set granted.")); }
+            case NETHERITE_ARMOR -> { grantArmor(player, true); player.sendSystemMessage(Component.literal("§7✦ Netherite armor set granted.")); }
+            case ONE_REROLL -> player.sendSystemMessage(Component.literal("§e✦ One additional gacha reroll granted."));
+            case TWO_TIMES_SKILL_UPGRADE -> { progression.awardUpgradePoints(player.getUUID(), 2); player.sendSystemMessage(Component.literal("§a✦ Two upgrade points granted.")); }
+            case PERSONAL_SUBWORLD -> player.sendSystemMessage(Component.literal("§6✦ Personal subworld entitlement recorded. The removed subworld gameplay is not activated until a future server design explicitly restores it."));
+        }
+        return 1;
+    }
+    private void grantArmor(ServerPlayer player, boolean netherite) {
+        var items = netherite
+                ? List.of(Items.NETHERITE_HELMET, Items.NETHERITE_CHESTPLATE, Items.NETHERITE_LEGGINGS, Items.NETHERITE_BOOTS)
+                : List.of(Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS);
+        for (var item : items) {
+            ItemStack stack = new ItemStack(item);
+            if (!player.getInventory().add(stack)) player.drop(stack, false, net.minecraft.util.Prediction.SERVER_ONLY);
+        }
     }
     private int showPanel(ServerPlayer player) {
         ClassId clazz = classFor(player);
