@@ -6,6 +6,7 @@ import com.forgemagic.api.SkillDefinition;
 import com.forgemagic.claims.ImmutableClaimsService;
 import com.forgemagic.claims.ThreeFactorConfirmation;
 import com.forgemagic.skills.ContentCatalog;
+import com.forgemagic.skills.ArcanaCatalog;
 import com.forgemagic.skills.GachaService;
 import com.forgemagic.skills.SkillRuntime;
 import com.forgemagic.mobs.AfkKickPolicy;
@@ -220,6 +221,11 @@ public final class ForgeSoloFabric implements ModInitializer {
                     .executes(ctx -> showGacha(ctx.getSource().getPlayerOrException()))
                     .then(Commands.literal("roll")
                             .executes(ctx -> rollGacha(ctx.getSource().getPlayerOrException()))));
+            dispatcher.register(Commands.literal("arcana")
+                    .executes(ctx -> showArcana(ctx.getSource().getPlayerOrException()))
+                    .then(Commands.literal("use")
+                            .then(Commands.argument("talent", StringArgumentType.word())
+                                    .executes(ctx -> useArcana(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "talent"))))));
             dispatcher.register(Commands.literal("skills")
                     .executes(ctx -> showPanel(ctx.getSource().getPlayerOrException()))
                     .then(Commands.literal("panel").executes(ctx -> showPanel(ctx.getSource().getPlayerOrException())))
@@ -452,6 +458,43 @@ public final class ForgeSoloFabric implements ModInitializer {
             case PERSONAL_SUBWORLD -> player.sendSystemMessage(Component.literal("§6✦ Personal subworld entitlement recorded. The removed subworld gameplay is not activated until a future server design explicitly restores it."));
         }
         return 1;
+    }
+    private int showArcana(ServerPlayer player) {
+        var unlocked = lifecycle.arcana(player.getUUID());
+        player.sendSystemMessage(Component.literal("§d§lARCANA TALENTS §8— §fUnlocked: §e" + unlocked.size() + "/6"));
+        for (ArcanaCatalog.Talent talent : ArcanaCatalog.all()) {
+            boolean has = unlocked.contains(talent.id());
+            player.sendSystemMessage(has
+                    ? clickable("§a[ USE ] §f" + talent.displayName(), "/arcana use " + talent.id(), talent.description())
+                    : Component.literal("§8[ LOCKED ] §7" + talent.displayName()));
+        }
+        return 1;
+    }
+    private int useArcana(ServerPlayer player, String talentId) {
+        ArcanaCatalog.Talent talent = ArcanaCatalog.byId(talentId);
+        if (talent == null || !lifecycle.hasArcana(player.getUUID(), talentId)) {
+            player.sendSystemMessage(Component.literal("§cThat Arcana talent is not unlocked for you."));
+            return 0;
+        }
+        SkillDefinition skill = arcanaSkill(talent);
+        skillRuntime.setCooldownReduction(player.getUUID(), progression.cooldownReduction(player.getUUID()));
+        skillRuntime.setManaUsageReduction(player.getUUID(), progression.manaUsageReduction(player.getUUID()));
+        if (!effects.cast(player, skill, adminPolicy.playerLevel(player), adminPolicy.skillLevel(player))) return 0;
+        player.sendSystemMessage(Component.literal("§dArcana used: §f" + talent.displayName()));
+        return 1;
+    }
+    private SkillDefinition arcanaSkill(ArcanaCatalog.Talent talent) {
+        var action = switch (talent.id()) {
+            case "arcana.flame.incendiary_attack" -> com.forgemagic.api.SkillAction.PROJECTILE_DAMAGE;
+            case "arcana.flame.war_gods_rage" -> com.forgemagic.api.SkillAction.DAMAGE_REDUCTION;
+            case "arcana.frost.frost_bite" -> com.forgemagic.api.SkillAction.SLOW;
+            case "arcana.frost.peerless_tang_jade_empress_scorpion" -> com.forgemagic.api.SkillAction.ROOT;
+            case "arcana.light.blinding_light" -> com.forgemagic.api.SkillAction.GLOW;
+            case "arcana.light.baldys_might" -> com.forgemagic.api.SkillAction.HEAL;
+            default -> com.forgemagic.api.SkillAction.NONE;
+        };
+        return new SkillDefinition(talent.id(), com.forgemagic.api.SkillTier.MYTHIC, 25, 120, 1, action,
+                talent.displayName(), talent.description());
     }
     private void grantArmor(ServerPlayer player, boolean netherite) {
         var items = netherite

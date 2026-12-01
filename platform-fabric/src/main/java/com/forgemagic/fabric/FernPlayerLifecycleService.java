@@ -86,6 +86,10 @@ public final class FernPlayerLifecycleService {
         return Set.copyOf(arcana.getOrDefault(id, Set.of()));
     }
 
+    public synchronized boolean hasArcana(UUID id, String talentId) {
+        return arcana.getOrDefault(id, Set.of()).contains(talentId);
+    }
+
     public synchronized int pendingSubworldEntitlements(UUID id) {
         return pendingSubworldEntitlements.getOrDefault(id, 0);
     }
