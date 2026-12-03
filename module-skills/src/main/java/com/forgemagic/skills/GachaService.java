@@ -37,7 +37,7 @@ public final class GachaService {
         Objects.requireNonNull(state, "state");
         if (state.firstJoinRollsGranted()) return new Grant(state, 0, "first-join-already-granted");
         return new Grant(new PlayerState(true, state.hourRollGranted(), state.connectedMillis(),
-                state.rollsAvailable() + FIRST_JOIN_ROLLS), FIRST_JOIN_ROLLS, "first-join");
+                addRolls(state.rollsAvailable(), FIRST_JOIN_ROLLS)), FIRST_JOIN_ROLLS, "first-join");
     }
 
     public static Grant recordConnectedPlaytime(PlayerState state, long elapsedMillis) {
@@ -49,7 +49,7 @@ public final class GachaService {
                     state.rollsAvailable()), 0, "playtime-recorded");
         }
         return new Grant(new PlayerState(state.firstJoinRollsGranted(), true, total,
-                state.rollsAvailable() + 1), 1, "one-hour-playtime");
+                addRolls(state.rollsAvailable(), 1)), 1, "one-hour-playtime");
     }
 
     public static Roll roll(RandomGenerator random, PlayerState state) {
@@ -81,8 +81,14 @@ public final class GachaService {
             if (roll.outcome() == Outcome.ONE_REROLL) bonusRolls++;
         }
         PlayerState next = new PlayerState(state.firstJoinRollsGranted(), state.hourRollGranted(),
-                state.connectedMillis(), state.rollsAvailable() - 10 + bonusRolls);
+                state.connectedMillis(), addRolls(state.rollsAvailable() - 10, bonusRolls));
         return new TenDraw(rolls, next);
+    }
+
+    /** Saturate defensive persisted/admin state rather than wrapping into a negative balance. */
+    public static int addRolls(int current, int amount) {
+        if (current < 0 || amount < 0) throw new IllegalArgumentException("roll counts cannot be negative");
+        return current > Integer.MAX_VALUE - amount ? Integer.MAX_VALUE : current + amount;
     }
 
     public static PlayerState consumeRoll(PlayerState state) {

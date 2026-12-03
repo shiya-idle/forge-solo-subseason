@@ -60,6 +60,13 @@ class GachaAndArcanaTest {
         assertEquals(9, state.rollsAvailable());
     }
 
+    @Test
+    void rollGrantsSaturateInsteadOfWrappingNegative() {
+        assertEquals(Integer.MAX_VALUE, GachaService.addRolls(Integer.MAX_VALUE, 5));
+        assertEquals(8, GachaService.addRolls(5, 3));
+        assertThrows(IllegalArgumentException.class, () -> GachaService.addRolls(-1, 1));
+    }
+
     private record FixedRandom(int value) implements RandomGenerator {
         @Override public int nextInt(int bound) { return Math.floorMod(value, bound); }
         @Override public long nextLong() { return value; }

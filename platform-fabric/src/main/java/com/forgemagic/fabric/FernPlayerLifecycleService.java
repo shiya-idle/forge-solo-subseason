@@ -51,7 +51,8 @@ public final class FernPlayerLifecycleService {
         Position previous = positions.put(id, new Position(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()));
         if (previous == null || previous.changed(player)) afk.activity(id, System.currentTimeMillis());
         boolean active = previous == null || previous.changed(player);
-        if (active) weeklyActiveMillis.merge(id, 1_000L, Long::sum);
+        if (active) weeklyActiveMillis.merge(id, 1_000L,
+                (current, increment) -> current > Long.MAX_VALUE - increment ? Long.MAX_VALUE : current + increment);
         GachaService.PlayerState state = gacha.getOrDefault(id, GachaService.PlayerState.fresh());
         GachaService.Grant grant = GachaService.recordConnectedPlaytime(state, 1_000L);
         gacha.put(id, grant.state());
@@ -83,7 +84,7 @@ public final class FernPlayerLifecycleService {
         GachaService.PlayerState consumed = GachaService.consumeRoll(state);
         if (roll.outcome() == GachaService.Outcome.ONE_REROLL) {
             consumed = new GachaService.PlayerState(consumed.firstJoinRollsGranted(), consumed.hourRollGranted(),
-                    consumed.connectedMillis(), consumed.rollsAvailable() + 1);
+                    consumed.connectedMillis(), GachaService.addRolls(consumed.rollsAvailable(), 1));
         }
         gacha.put(id, consumed);
         if (roll.arcanaTalent() != null) arcana.computeIfAbsent(id, ignored -> new HashSet<>()).add(roll.arcanaTalent().id());
@@ -141,7 +142,7 @@ public final class FernPlayerLifecycleService {
                 .toList())) {
             GachaService.PlayerState state = gacha.getOrDefault(reward.playerId(), GachaService.PlayerState.fresh());
             gacha.put(reward.playerId(), new GachaService.PlayerState(state.firstJoinRollsGranted(), state.hourRollGranted(),
-                    state.connectedMillis(), state.rollsAvailable() + reward.rolls()));
+                    state.connectedMillis(), GachaService.addRolls(state.rollsAvailable(), reward.rolls())));
         }
         weeklyActiveMillis.clear();
         weeklyNames.clear();
