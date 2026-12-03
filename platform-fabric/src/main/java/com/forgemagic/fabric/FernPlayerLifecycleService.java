@@ -3,10 +3,12 @@ package com.forgemagic.fabric;
 import com.forgemagic.mobs.AfkKickPolicy;
 import com.forgemagic.skills.ArcanaCatalog;
 import com.forgemagic.skills.GachaService;
+import com.forgemagic.skills.WeeklyPlaytimeService;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -22,13 +24,18 @@ public final class FernPlayerLifecycleService {
     private final Map<UUID, GachaService.PlayerState> gacha = new HashMap<>();
     private final Map<UUID, Set<String>> arcana = new HashMap<>();
     private final Map<UUID, Integer> pendingSubworldEntitlements = new HashMap<>();
+    private final Map<UUID, String> weeklyNames = new HashMap<>();
+    private final Map<UUID, Long> weeklyActiveMillis = new HashMap<>();
     private final Map<UUID, Position> positions = new HashMap<>();
     private final AfkKickPolicy afk = new AfkKickPolicy();
+    private String weeklyKey = WeeklyPlaytimeService.weekKey(Instant.now());
 
     public FernPlayerLifecycleService() { load(); }
 
     public synchronized GachaService.Grant onJoin(ServerPlayer player) {
         UUID id = player.getUUID();
+        rolloverWeekIfNeeded();
+        weeklyNames.put(id, player.getName().getString());
         afk.join(id, System.currentTimeMillis());
         GachaService.Grant grant = GachaService.grantFirstJoin(gacha.getOrDefault(id, GachaService.PlayerState.fresh()));
         gacha.put(id, grant.state());
@@ -39,12 +46,16 @@ public final class FernPlayerLifecycleService {
     /** Call once per second for connected players. */
     public synchronized GachaService.Grant recordConnectedSecond(ServerPlayer player) {
         UUID id = player.getUUID();
+        rolloverWeekIfNeeded();
+        weeklyNames.put(id, player.getName().getString());
         Position previous = positions.put(id, new Position(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()));
         if (previous == null || previous.changed(player)) afk.activity(id, System.currentTimeMillis());
+        boolean active = previous == null || previous.changed(player);
+        if (active) weeklyActiveMillis.merge(id, 1_000L, Long::sum);
         GachaService.PlayerState state = gacha.getOrDefault(id, GachaService.PlayerState.fresh());
         GachaService.Grant grant = GachaService.recordConnectedPlaytime(state, 1_000L);
         gacha.put(id, grant.state());
-        if (grant.rollsGranted() > 0 || state.connectedMillis() / 60_000L != grant.state().connectedMillis() / 60_000L) save();
+        if (grant.rollsGranted() > 0 || active || state.connectedMillis() / 60_000L != grant.state().connectedMillis() / 60_000L) save();
         return grant;
     }
 
@@ -110,6 +121,34 @@ public final class FernPlayerLifecycleService {
         return pendingSubworldEntitlements.getOrDefault(id, 0);
     }
 
+    public synchronized String weeklyKey() {
+        rolloverWeekIfNeeded();
+        return weeklyKey;
+    }
+
+    public synchronized List<WeeklyPlaytimeService.Entry> weeklyLeaderboard() {
+        rolloverWeekIfNeeded();
+        return WeeklyPlaytimeService.ranked(weeklyActiveMillis.entrySet().stream()
+                .map(entry -> new WeeklyPlaytimeService.Entry(entry.getKey(), weeklyNames.get(entry.getKey()), entry.getValue()))
+                .toList());
+    }
+
+    private void rolloverWeekIfNeeded() {
+        String current = WeeklyPlaytimeService.weekKey(Instant.now());
+        if (current.equals(weeklyKey)) return;
+        for (WeeklyPlaytimeService.Reward reward : WeeklyPlaytimeService.rewards(weeklyActiveMillis.entrySet().stream()
+                .map(entry -> new WeeklyPlaytimeService.Entry(entry.getKey(), weeklyNames.get(entry.getKey()), entry.getValue()))
+                .toList())) {
+            GachaService.PlayerState state = gacha.getOrDefault(reward.playerId(), GachaService.PlayerState.fresh());
+            gacha.put(reward.playerId(), new GachaService.PlayerState(state.firstJoinRollsGranted(), state.hourRollGranted(),
+                    state.connectedMillis(), state.rollsAvailable() + reward.rolls()));
+        }
+        weeklyActiveMillis.clear();
+        weeklyNames.clear();
+        weeklyKey = current;
+        save();
+    }
+
     private void save() {
         try {
             Files.createDirectories(path.getParent());
@@ -123,6 +162,9 @@ public final class FernPlayerLifecycleService {
             });
             arcana.forEach((id, talents) -> properties.setProperty(id + ".arcana", String.join(",", talents)));
             pendingSubworldEntitlements.forEach((id, count) -> properties.setProperty(id + ".subworld_entitlements", Integer.toString(count)));
+            properties.setProperty("weekly.key", weeklyKey);
+            weeklyNames.forEach((id, name) -> properties.setProperty(id + ".weekly.name", name));
+            weeklyActiveMillis.forEach((id, millis) -> properties.setProperty(id + ".weekly.millis", Long.toString(millis)));
             Path temp = path.resolveSibling(path.getFileName() + ".tmp");
             try (var out = Files.newOutputStream(temp)) { properties.store(out, "Fern player lifecycle state"); }
             Files.move(temp, path, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
@@ -138,6 +180,7 @@ public final class FernPlayerLifecycleService {
             Map<UUID, GachaParts> parts = new HashMap<>();
             for (String key : properties.stringPropertyNames()) {
                 String[] pieces = key.split("\\.", 4);
+                if (key.equals("weekly.key")) { weeklyKey = properties.getProperty(key, weeklyKey); continue; }
                 if (pieces.length < 2) continue;
                 UUID id; try { id = UUID.fromString(pieces[0]); } catch (IllegalArgumentException ignored) { continue; }
                 if (pieces.length == 3 && pieces[1].equals("gacha")) {
@@ -155,6 +198,12 @@ public final class FernPlayerLifecycleService {
                     arcana.put(id, values);
                 } else if (pieces.length == 2 && pieces[1].equals("subworld_entitlements")) {
                     pendingSubworldEntitlements.put(id, Math.max(0, Integer.parseInt(properties.getProperty(key))));
+                } else if (pieces.length == 3 && pieces[1].equals("weekly")) {
+                    switch (pieces[2]) {
+                        case "name" -> weeklyNames.put(id, properties.getProperty(key, id.toString()));
+                        case "millis" -> weeklyActiveMillis.put(id, Math.max(0L, Long.parseLong(properties.getProperty(key))));
+                        default -> { }
+                    }
                 }
             }
             parts.forEach((id, value) -> gacha.put(id, new GachaService.PlayerState(value.first, value.hour, value.millis, value.rolls)));

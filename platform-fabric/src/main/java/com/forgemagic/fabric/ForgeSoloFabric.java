@@ -9,6 +9,7 @@ import com.forgemagic.skills.ContentCatalog;
 import com.forgemagic.skills.ArcanaCatalog;
 import com.forgemagic.skills.GachaService;
 import com.forgemagic.skills.SkillRuntime;
+import com.forgemagic.skills.WeeklyPlaytimeService;
 import com.forgemagic.mobs.AfkKickPolicy;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -223,6 +224,10 @@ public final class ForgeSoloFabric implements ModInitializer {
                             .executes(ctx -> rollGacha(ctx.getSource().getPlayerOrException())))
                     .then(Commands.literal("ten")
                             .executes(ctx -> tenDrawGacha(ctx.getSource().getPlayerOrException()))));
+            dispatcher.register(Commands.literal("leaderboard")
+                    .executes(ctx -> showWeeklyLeaderboard(ctx.getSource().getPlayerOrException()))
+                    .then(Commands.literal("playtime")
+                            .executes(ctx -> showWeeklyLeaderboard(ctx.getSource().getPlayerOrException()))));
             dispatcher.register(Commands.literal("arcana")
                     .executes(ctx -> showArcana(ctx.getSource().getPlayerOrException()))
                     .then(Commands.literal("use")
@@ -441,6 +446,27 @@ public final class ForgeSoloFabric implements ModInitializer {
             player.sendSystemMessage(Component.literal("§dUnlocked Arcana: §f" + String.join(", ", lifecycle.arcana(player.getUUID()))));
         }
         return 1;
+    }
+    private int showWeeklyLeaderboard(ServerPlayer player) {
+        List<WeeklyPlaytimeService.Entry> entries = lifecycle.weeklyLeaderboard();
+        player.sendSystemMessage(Component.literal("§6§lWEEKLY PLAYTIME LEADERBOARD §8— §fWeek of " + lifecycle.weeklyKey() + " UTC"));
+        if (entries.isEmpty()) {
+            player.sendSystemMessage(Component.literal("§7No active playtime has been recorded this week."));
+            return 1;
+        }
+        int limit = Math.min(10, entries.size());
+        for (int index = 0; index < limit; index++) {
+            WeeklyPlaytimeService.Entry entry = entries.get(index);
+            String reward = index == 0 ? " §e— 5 gacha rolls" : index < 3 ? " §e— 3 gacha rolls" : "";
+            player.sendSystemMessage(Component.literal("§f" + (index + 1) + ". §b" + entry.displayName()
+                    + " §7— §f" + formatPlaytime(entry.activeMillis()) + reward));
+        }
+        player.sendSystemMessage(Component.literal("§8AFK time is excluded. Rewards are granted once when the week rolls over on Monday."));
+        return 1;
+    }
+    private static String formatPlaytime(long millis) {
+        long minutes = millis / 60_000L;
+        return (minutes / 60L) + "h " + (minutes % 60L) + "m";
     }
     private int rollGacha(ServerPlayer player) {
         GachaService.Roll roll;
