@@ -6,7 +6,7 @@ resource-pack:
   panel-slots: 18
 
 client-companion:
-  required-for-java: true
+  required-for-java: false
   protocol-version: 1
   build: "fern-client-1"
   verification-timeout-seconds: 15

@@ -79,8 +79,6 @@ public final class ForgeSoloFabric implements ModInitializer {
     private final PlayerClassService playerClasses = new PlayerClassService();
     private final Map<UUID, Long> classArenaMissingNoticeAt = new ConcurrentHashMap<>();
     private final Map<UUID, QualityProfile> quality = new ConcurrentHashMap<>();
-    private final Map<UUID, PendingCompanion> pendingCompanions = new ConcurrentHashMap<>();
-    private final Map<UUID, String> readyCompanions = new ConcurrentHashMap<>();
     private final Map<UUID, ReturnPoint> lastMainWorldPlaces = new ConcurrentHashMap<>();
     private ExtremeNightmareService difficulty;
     private long serverStartedAtMillis;
@@ -119,19 +117,6 @@ public final class ForgeSoloFabric implements ModInitializer {
             }
             return InteractionResult.PASS;
         });
-        ServerPlayNetworking.registerGlobalReceiver(ForgeSoloPayloads.COMPANION_HELLO_TYPE, (payload, context) -> {
-            ServerPlayer player = context.player();
-            PendingCompanion pending = pendingCompanions.get(player.getUUID());
-            if (pending == null || pending.expiresAtMillis() <= System.currentTimeMillis()
-                    || payload.protocol() != ForgeSoloPayloads.PROTOCOL_VERSION
-                    || !pending.nonce().equals(payload.nonce())) {
-                player.connection.disconnect(Component.literal("Fern client verification failed. Please install the official Fern client companion."));
-                return;
-            }
-            pendingCompanions.remove(player.getUUID());
-            readyCompanions.put(player.getUUID(), payload.build());
-            player.sendSystemMessage(Component.literal("§aFern client companion verified."));
-        });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();
             adminPolicy.apply(server, player);
@@ -143,18 +128,11 @@ public final class ForgeSoloFabric implements ModInitializer {
             }
             skillRuntime.setCooldownReduction(player.getUUID(), progression.cooldownReduction(player.getUUID()));
             skillRuntime.setManaUsageReduction(player.getUUID(), progression.manaUsageReduction(player.getUUID()));
-            if (!BedrockCompatibility.isBedrockPlayer(player.getUUID()) && server.isDedicatedServer()) {
-                pendingCompanions.put(player.getUUID(), new PendingCompanion(java.util.UUID.randomUUID().toString(), System.currentTimeMillis() + 15_000L));
-            } else if (!server.isDedicatedServer()) {
-                readyCompanions.put(player.getUUID(), "integrated-singleplayer");
-            }
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             UUID id = handler.getPlayer().getUUID();
             music.clear(id);
             lifecycle.onDisconnect(id);
-            pendingCompanions.remove(id);
-            readyCompanions.remove(id);
         });
         UseItemCallback.EVENT.register((player, level, hand) -> {
             if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
@@ -363,23 +341,7 @@ public final class ForgeSoloFabric implements ModInitializer {
             }
             if (server.getTickCount() % 20 == 0) FernItemBindingService.bindInventory(player);
             skillRuntime.regenerate(id, config.manaRegenPerSecond() / 2.0);
-            if (BedrockCompatibility.isBedrockPlayer(id)) {
-                if (settings.getOrDefault(id, PlayerSettings.defaults()).manaHud()) sendLegacyHud(player);
-            } else {
-                PendingCompanion pending = pendingCompanions.get(id);
-                if (pending != null && pending.expiresAtMillis() <= System.currentTimeMillis()) {
-                    player.connection.disconnect(Component.literal("Fern client companion verification timed out. Install the official companion and reconnect."));
-                } else if (pending != null && server.getTickCount() % 20 == 0) {
-                    if (!ServerPlayNetworking.canSend(player, ForgeSoloPayloads.COMPANION_CHALLENGE_TYPE)) {
-                        player.connection.disconnect(Component.literal("Fern requires the official client companion. Install it, then reconnect."));
-                    } else {
-                        ServerPlayNetworking.send(player, new ForgeSoloPayloads.CompanionChallengePayload(
-                                ForgeSoloPayloads.PROTOCOL_VERSION, pending.nonce()));
-                    }
-                } else if (readyCompanions.containsKey(id) && settings.getOrDefault(id, PlayerSettings.defaults()).manaHud()) {
-                    ServerPlayNetworking.send(player, new ForgeSoloPayloads.HudSnapshotPayload(hudSnapshot(player)));
-                }
-            }
+            if (settings.getOrDefault(id, PlayerSettings.defaults()).manaHud()) sendLegacyHud(player);
             if (server.getTickCount() % 20 == 0) { thirst.tick(player); difficulty.tick(player); }
         }
         vendor.tick(System.currentTimeMillis());
@@ -561,16 +523,6 @@ public final class ForgeSoloFabric implements ModInitializer {
                 progression.strengthEnhancement(player.getUUID()), action -> panelAction(player, action))) {
             return 1;
         }
-        if (readyCompanions.containsKey(player.getUUID())
-                && ServerPlayNetworking.canSend(player, ForgeSoloPayloads.PANEL_OPEN_TYPE)) {
-            String skillIds = skills.stream().map(SkillDefinition::id).collect(Collectors.joining(","));
-            String panelData = String.join("|", clazz.name(), Integer.toString(progression.upgradePoints(player.getUUID())),
-                    String.format(java.util.Locale.ROOT, "%.3f", progression.cooldownReduction(player.getUUID())),
-                    String.format(java.util.Locale.ROOT, "%.3f", progression.manaUsageReduction(player.getUUID())),
-                    String.format(java.util.Locale.ROOT, "%.3f", progression.strengthEnhancement(player.getUUID())), skillIds);
-            ServerPlayNetworking.send(player, new ForgeSoloPayloads.PanelOpenPayload(panelData));
-            return 1;
-        }
         player.sendSystemMessage(Component.literal("§2§l✦ FORGE / SKILL DECK")
                 .withStyle(style -> style.withFont(new FontDescription.Resource(Identifier.parse("forge_solo:forge")))));
         player.sendSystemMessage(Component.literal("§8CLASS §f" + clazz.name() + "  §8•  §9MANA §f" + manaText(player)
@@ -734,7 +686,6 @@ public final class ForgeSoloFabric implements ModInitializer {
     private boolean nightmareUnlocked() { return System.currentTimeMillis() - serverStartedAtMillis >= 21L * 24 * 60 * 60 * 1000; }
     private long loadServerStartedAtMillis() { Path path = Path.of("config", "forge-server-started-at.txt"); try { Files.createDirectories(path.getParent()); if (Files.exists(path)) return Long.parseLong(Files.readString(path).trim()); long now = System.currentTimeMillis(); Files.writeString(path, Long.toString(now)); return now; } catch (Exception error) { LOGGER.warn("Could not read server activation clock; Nightmare remains locked.", error); return System.currentTimeMillis(); } }
     private record PlayerSettings(boolean manaHud) { static PlayerSettings defaults() { return new PlayerSettings(true); } }
-    private record PendingCompanion(String nonce, long expiresAtMillis) { }
     private record PendingClaim(ImmutableClaimsService.Cuboid area, String code, long expiresAtMillis) { }
     private record ReturnPoint(double x, double y, double z, float yaw, float pitch) { }
 }

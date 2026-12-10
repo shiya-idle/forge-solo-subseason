@@ -16,7 +16,7 @@ Put the mod jar and Fabric API jar in the profile's `mods` folder. Do not test b
 
 ## What changed
 
-The Loom build now includes both `sourceSets.main` and `sourceSets.client` in the mod jar. The integrated server also bypasses the remote required-client handshake and marks the local player as trusted because the client and server are the same running instance. Dedicated servers still require the nonce-bound handshake for Java players.
+The Loom build now includes both `sourceSets.main` and `sourceSets.client` in the mod jar. The companion handshake is not used. Java players may join without the optional client companion; the server supplies its action-bar HUD and chat-based skill-panel fallback.
 
 ## Test steps
 
