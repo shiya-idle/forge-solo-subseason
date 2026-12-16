@@ -31,3 +31,37 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build Paper plugin
         run: ./gradlew :platform-paper:jar
+
+  bedrock-resource-pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build Bedrock resource pack
+        run: python tools/build_bedrock_pack.py
+      - name: Validate mcpack archive and manifest
+        run: |
+          python - <<'PY'
+          import json
+          import zipfile
+          from pathlib import Path
+
+          archive = Path("forge-solo-bedrock-26.3.mcpack")
+          assert archive.is_file(), "mcpack archive was not created"
+          with zipfile.ZipFile(archive) as pack:
+              assert pack.testzip() is None, "mcpack archive failed CRC validation"
+              manifest = json.loads(pack.read("manifest.json"))
+          assert manifest["format_version"] == 2
+          assert manifest["header"]["min_engine_version"] == [26, 40, 0]
+          assert manifest["header"]["version"] == [1, 0, 1]
+          assert any(module.get("type") == "resources" for module in manifest["modules"])
+          print(f"Validated {archive} ({archive.stat().st_size} bytes)")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forge-solo-bedrock-26.3
+          path: forge-solo-bedrock-26.3.mcpack
+          if-no-files-found: error
+          retention-days: 14
