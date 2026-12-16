@@ -80,11 +80,11 @@ class MainActivity : Activity() {
             }
         })
         root.addView(Button(this).apply {
-            text = "Disconnect companion"
+            text = "Clear saved token"
             setOnClickListener {
                 SecureTokenStore.clear(this@MainActivity)
                 stopService(Intent(this@MainActivity, HudOverlayService::class.java))
-                status.text = "Companion credentials cleared. Pair again to reconnect."
+                status.text = "Local token cleared. For server-side revocation, run /fern companion revoke in game."
             }
         })
         setContentView(root)
