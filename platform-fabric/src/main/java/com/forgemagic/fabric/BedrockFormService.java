@@ -108,7 +108,7 @@ public final class BedrockFormService {
             }
 
             Object form = builder.getClass().getMethod("build").invoke(builder);
-            Method sendForm = findSingleArgumentMethod(floodgatePlayer.getClass(), "sendForm");
+            Method sendForm = findCompatibleSingleArgumentMethod(floodgatePlayer.getClass(), "sendForm", form);
             if (sendForm == null) return false;
             Object result = sendForm.invoke(floodgatePlayer, form);
             return !(result instanceof Boolean bool) || bool;
@@ -199,9 +199,18 @@ public final class BedrockFormService {
         return null;
     }
 
-    private static Method findSingleArgumentMethod(Class<?> type, String name) {
+    /**
+     * Floodgate exposes multiple sendForm overloads across API versions. Select only an
+     * overload whose declared parameter can actually accept the Cumulus form instance.
+     */
+    static Method findCompatibleSingleArgumentMethod(Class<?> type, String name, Object argument) {
+        if (type == null || name == null || argument == null) return null;
+        Class<?> argumentType = argument.getClass();
         for (Method method : type.getMethods()) {
-            if (method.getName().equals(name) && method.getParameterCount() == 1) return method;
+            if (method.getName().equals(name) && method.getParameterCount() == 1
+                    && method.getParameterTypes()[0].isAssignableFrom(argumentType)) {
+                return method;
+            }
         }
         return null;
     }
