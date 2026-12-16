@@ -20,6 +20,31 @@ jobs:
       - name: Foundation tests
         run: ./gradlew clean test
 
+  fabric-server-mod:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build Fabric server mod
+        run: ./gradlew :platform-fabric:remapJar
+      - name: Verify Fabric mod JAR
+        run: |
+          set -euo pipefail
+          JAR="$(find platform-fabric/build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' | head -n 1)"
+          test -n "$JAR"
+          jar tf "$JAR" | grep -q 'com/forgemagic/fabric/BedrockFormService.class'
+          echo "Built $JAR ($(stat -c%s "$JAR") bytes)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forge-solo-fabric-server-mod-mc26.3
+          path: platform-fabric/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14
+
   paper-plugin:
     runs-on: ubuntu-latest
     steps:
