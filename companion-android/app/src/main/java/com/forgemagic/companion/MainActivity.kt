@@ -11,7 +11,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import org.json.JSONObject
-import java.net.HttpURLConnection
+import javax.net.ssl.HttpsURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
 
@@ -100,8 +100,9 @@ class MainActivity : Activity() {
         status.text = "Pairing…"
         worker.execute {
             try {
-                val connection = (URL("$base/pair").openConnection() as HttpURLConnection).apply {
+                val connection = (URL("$base/pair").openConnection() as HttpsURLConnection).apply {
                     requestMethod = "POST"
+                    instanceFollowRedirects = false
                     connectTimeout = 5000
                     readTimeout = 5000
                     doOutput = true
