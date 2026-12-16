@@ -30,7 +30,7 @@ jobs:
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
       - name: Build Fabric server mod
-        run: ./gradlew :platform-fabric:remapJar
+        run: ./gradlew :platform-fabric:tasks --all
       - name: Verify Fabric mod JAR
         run: |
           set -euo pipefail
