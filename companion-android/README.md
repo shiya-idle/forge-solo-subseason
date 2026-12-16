@@ -35,11 +35,11 @@ Use your own hostname; the example is not a configured endpoint. The Android pho
 1. Start the Minecraft server with this Fabric mod installed.
 2. In game, run `/fern companion pair`.
 3. Enter the server's HTTPS base URL and the displayed one-time code in the Android app.
-4. The code expires after 90 seconds and can be used once.
+4. The code expires after 90 seconds and can be used once. A new pairing replaces the previous companion session for that player.
 5. The bridge returns a random bearer token. The app encrypts it using Android Keystore.
 6. The app polls `GET /snapshot` and sends typed actions to `POST /action`.
 
-The current bridge keeps pairing codes and bearer tokens in memory. Tokens expire after 12 hours and are invalidated when the server stops or restarts; pair again after a restart. Pairing attempts and action requests are rate limited. Gameplay actions are restricted to `cast` and `upgrade`; the Fabric server remains authoritative for class access, mana, cooldowns and upgrade points.
+The current bridge keeps pairing codes and bearer tokens in memory. Tokens expire after 12 hours and are invalidated when the server stops or restarts; pair again after a restart. Use `/fern companion revoke` in game to revoke the current companion session immediately. Pairing attempts and action requests are rate limited. Gameplay actions are restricted to `cast` and `upgrade`; the Fabric server remains authoritative for class access, mana, cooldowns and upgrade points.
 
 Never embed a permanent shared secret in the APK. Do not expose the loopback HTTP listener directly.
 
