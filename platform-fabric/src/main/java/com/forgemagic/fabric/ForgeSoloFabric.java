@@ -800,7 +800,7 @@ public final class ForgeSoloFabric implements ModInitializer {
         if (command.startsWith("/")) command = command.substring(1);
         if (!command.matches("[a-z][a-z0-9_]*(?: [A-Za-z0-9_.-]+)*")) return false;
         String root = command.split(" ", 2)[0].toLowerCase(java.util.Locale.ROOT);
-        Set<String> allowedRoots = Set.of("fern", "music", "craftsman", "quests", "gacha",
+        Set<String> allowedRoots = Set.of("fern", "music", "craftsman", "quests",
                 "leaderboard", "arcana", "skills", "class", "quality", "waypoints",
                 "waypoint", "claims", "forge");
         if (!allowedRoots.contains(root) || command.startsWith("fern companion")) return false;
