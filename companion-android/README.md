@@ -10,6 +10,8 @@ An Android OS-level overlay for the Bedrock player HUD. It is separate from Mine
 - Independently closeable Skill Loadout panel with a SKILLS reopen chip.
 - In-game one-time pairing command: `/fern companion pair`.
 - HTTPS-only Android pairing and API requests.
+- Graphical HP, mana and thirst progress bars; enlarged touch targets for skill and upgrade controls.
+- The Android Disconnect control revokes the server token before clearing local credentials (use the in-game revoke command if the phone is offline).
 - Per-install token encrypted with an Android Keystore AES-GCM key.
 - Fabric bridge authenticates snapshot and action requests and dispatches gameplay access to the Minecraft server thread.
 - The Fabric bridge binds only to `127.0.0.1:8765`.
