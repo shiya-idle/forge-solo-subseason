@@ -1,15 +1,47 @@
 # Forge Solo Android Companion
 
-A separate Android application for displaying the Forge Solo HUD over Minecraft Bedrock.
+An Android OS-level overlay for the Bedrock player HUD. It is separate from Minecraft Bedrock's UI and is intended to remain visible while Minecraft is foregrounded.
 
-## Current status
+## Implemented in this branch
 
-This is the first UI scaffold only. It requests Android's overlay permission and draws:
-- a persistent bottom-left FERN Status panel;
-- a right-side Skill Loadout panel;
-- an × close control and a small reopen chip.
+- Persistent bottom-left FERN Status panel with live HP, mana and thirst values.
+- Right-side Skill Loadout panel with class, rank, upgrade points and class skills.
+- Skill touch actions and cooldown, mana and strength upgrade controls.
+- Independently closeable Skill Loadout panel with a SKILLS reopen chip.
+- In-game one-time pairing command: `/fern companion pair`.
+- HTTPS-only Android pairing and API requests.
+- Per-install token encrypted with an Android Keystore AES-GCM key.
+- Fabric bridge authenticates snapshot and action requests and dispatches gameplay access to the Minecraft server thread.
+- The Fabric bridge binds only to `127.0.0.1:8765`.
 
-The values are placeholders. This scaffold does **not** connect to the Minecraft server, pair an account, cast skills, or perform upgrades yet. Do not treat it as a functional release.
+This is an implementation in progress. CI builds and device-level testing are still required before treating it as a release. Android overlay scaling, vendor restrictions, touch behavior, reconnect behavior and real gameplay actions have not yet been validated on the target phone.
+
+## Secure network setup
+
+The Fabric bridge intentionally listens on loopback only. **Do not open TCP port 8765 to the internet and do not change the bridge to bind to 0.0.0.0.**
+
+Put a TLS reverse proxy or private HTTPS tunnel on the Minecraft host in front of `127.0.0.1:8765`. The Android app accepts HTTPS URLs only and does not follow redirects. Example Caddy site configuration when you have a DNS name pointing to the host:
+
+```caddy
+hud.example.com {
+    reverse_proxy 127.0.0.1:8765
+}
+```
+
+Use your own hostname; the example is not a configured endpoint. The Android phone must be able to reach that HTTPS hostname. A private mesh VPN with HTTPS serving is also suitable.
+
+## Pairing and API behavior
+
+1. Start the Minecraft server with this Fabric mod installed.
+2. In game, run `/fern companion pair`.
+3. Enter the server's HTTPS base URL and the displayed one-time code in the Android app.
+4. The code expires after 90 seconds and can be used once.
+5. The bridge returns a random bearer token. The app encrypts it using Android Keystore.
+6. The app polls `GET /snapshot` and sends typed actions to `POST /action`.
+
+The current bridge keeps pairing codes and bearer tokens in memory. Tokens expire after 12 hours and are invalidated when the server stops or restarts; pair again after a restart. Pairing attempts and action requests are rate limited. Gameplay actions are restricted to `cast` and `upgrade`; the Fabric server remains authoritative for class access, mana, cooldowns and upgrade points.
+
+Never embed a permanent shared secret in the APK. Do not expose the loopback HTTP listener directly.
 
 ## Build
 
@@ -19,25 +51,14 @@ Open this directory in Android Studio, or run:
 gradle :app:assembleDebug
 ```
 
-Use JDK 17 or the JDK required by the installed Android Gradle Plugin, with Android SDK platform 36 installed.
+Use JDK 17, Android SDK platform 36 and Android build-tools 36.0.0. The GitHub Actions workflow builds a debug APK artifact.
 
 ## Run
 
-1. Install the debug APK on the Android phone that runs Minecraft Bedrock.
-2. Open Forge Solo Companion.
-3. Grant **Display over other apps** permission.
-4. Start the HUD overlay.
-5. Switch to Minecraft Bedrock.
+1. Install the debug APK on the Android phone running Minecraft Bedrock.
+2. Open Forge Solo Companion and enter the HTTPS server URL.
+3. In Minecraft, run `/fern companion pair` and enter the one-time code in the app.
+4. Grant **Display over other apps** permission.
+5. Start the HUD overlay and switch to Minecraft Bedrock.
 
-Android may restrict overlays on some screens or by device vendor policy. The HUD is an OS-level overlay, not a native Bedrock UI screen.
-
-## Planned next work
-
-1. Add secure per-player pairing with short-lived credentials.
-2. Add a narrow authenticated transport for HUD snapshots and typed actions.
-3. Add Fabric-side validation and server-thread dispatch for cast/upgrade requests.
-4. Replace placeholder labels with live HP, mana, thirst, class, rank, skill and cooldown state.
-5. Add touch controls for skill selection, casting and upgrades.
-6. Test overlay touch behavior, scaling, orientation, battery behavior and reconnect handling on the target phone.
-
-Never embed a permanent server secret in the APK. All gameplay actions must be validated by the Fabric server.
+Android may restrict overlays on some screens or by device-vendor policy. The HUD is an Android OS-level overlay, not a native Bedrock screen. The Status panel is designed to stay visible; the Skill Loadout panel can be closed and reopened independently.
