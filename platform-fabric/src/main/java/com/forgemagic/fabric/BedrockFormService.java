@@ -96,7 +96,7 @@ public final class BedrockFormService {
             for (int index = 0; index < labels.size(); index++) {
                 final int selected = index;
                 Consumer<Object> callback = response -> {
-                    var server = player.getServer();
+                    var server = player.level().getServer();
                     if (server != null) server.execute(() -> {
                         if (selected == labels.size() - 1 && "× Close panel".equals(labels.get(selected))) {
                             player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§7Skill panel closed."));
