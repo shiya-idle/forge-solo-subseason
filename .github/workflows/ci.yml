@@ -81,7 +81,10 @@ jobs:
           assert manifest["format_version"] == 2
           assert manifest["header"]["min_engine_version"] == [26, 40, 0]
           assert manifest["header"]["version"] == [1, 0, 3]
-          assert any(module.get("type") == "resources" for module in manifest["modules"])
+          assert any(
+              module.get("type") == "resources" and module.get("version") == [1, 0, 3]
+              for module in manifest["modules"]
+          )
           with zipfile.ZipFile(archive) as pack:
               ui_defs = json.loads(pack.read("ui/_ui_defs.json"))
               hud = json.loads(pack.read("ui/hud_screen.json"))
@@ -95,8 +98,8 @@ jobs:
           modifications = hud["root_panel"]["modifications"]
           assert any(
               item.get("array_name") == "controls"
-              and any("fern_status_panel@hud.fern_status_panel" in control
-                      for control in item.get("value", [{}])[0])
+              and isinstance(item.get("value"), dict)
+              and "fern_status_panel@hud.fern_status_panel" in item["value"]
               for item in modifications
           )
           assert "$actionbar_text" in json.dumps(status)
