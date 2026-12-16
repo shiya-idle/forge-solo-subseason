@@ -80,12 +80,8 @@ class MainActivity : Activity() {
             }
         })
         root.addView(Button(this).apply {
-            text = "Clear saved token"
-            setOnClickListener {
-                SecureTokenStore.clear(this@MainActivity)
-                stopService(Intent(this@MainActivity, HudOverlayService::class.java))
-                status.text = "Local token cleared. For server-side revocation, run /fern companion revoke in game."
-            }
+            text = "Disconnect companion"
+            setOnClickListener { disconnectCompanion() }
         })
         setContentView(root)
     }
@@ -125,6 +121,35 @@ class MainActivity : Activity() {
                 }
             } catch (error: Exception) {
                 runOnUiThread { status.text = "Pairing failed: ${error.message ?: "connection error"}" }
+            }
+        }
+    }
+
+    private fun disconnectCompanion() {
+        status.text = "Revoking companion session…"
+        worker.execute {
+            try {
+                val prefs = getSharedPreferences("forge_companion", MODE_PRIVATE)
+                val base = prefs.getString("server_url", null)?.trimEnd('/')
+                val token = SecureTokenStore.load(this)
+                if (!base.isNullOrBlank() && !token.isNullOrBlank()) {
+                    val connection = (URL("$base/revoke").openConnection() as HttpsURLConnection).apply {
+                        requestMethod = "POST"
+                        instanceFollowRedirects = false
+                        connectTimeout = 3500
+                        readTimeout = 3500
+                        setRequestProperty("Authorization", "Bearer $token")
+                    }
+                    connection.responseCode
+                    connection.disconnect()
+                }
+            } catch (_: Exception) {
+                // Local credentials are still cleared; use /fern companion revoke if the server is unreachable.
+            }
+            SecureTokenStore.clear(this)
+            runOnUiThread {
+                stopService(Intent(this, HudOverlayService::class.java))
+                status.text = "Companion disconnected. Pair again to reconnect."
             }
         }
     }
