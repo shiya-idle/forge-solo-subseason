@@ -645,7 +645,8 @@ public final class ForgeSoloFabric implements ModInitializer {
     private int bind(ServerPlayer player, int slot, String skillId) { if (ContentCatalog.routeSkills(classFor(player)).stream().noneMatch(skill -> skill.id().equals(skillId))) { player.sendSystemMessage(Component.literal("§cUnknown skill id.")); return 0; } bindings.computeIfAbsent(player.getUUID(), ignored -> new ConcurrentHashMap<>()).put(slot, skillId); player.sendSystemMessage(Component.literal("§aBound §f" + skillId + " §ato slot §f" + slot + "§a.")); return 1; }
     private int unbind(ServerPlayer player, int slot) { Map<Integer, String> playerBindings = bindings.get(player.getUUID()); if (playerBindings != null) playerBindings.remove(slot); player.sendSystemMessage(Component.literal("§7Cleared skill slot §f" + slot + "§7.")); return 1; }
     private int cast(ServerPlayer player, String skillId) { ClassId clazz = classFor(player); var routeSkills = ContentCatalog.routeSkills(clazz); SkillDefinition skill = routeSkills.stream().filter(candidate -> candidate.id().equals(skillId)).findFirst().orElse(null); if (skill == null) { player.sendSystemMessage(Component.literal("§cThat skill is not available for your class.")); return 0; } skillRuntime.setCooldownReduction(player.getUUID(), progression.cooldownReduction(player.getUUID())); skillRuntime.setManaUsageReduction(player.getUUID(), progression.manaUsageReduction(player.getUUID())); return effects.cast(player, skill, adminPolicy.playerLevel(player), adminPolicy.skillLevel(player)) ? 1 : 0; }
-    private int upgrade(ServerPlayer player, String track) {
+    private int upgrade(ServerPlayer player, String track) { return upgrade(player, track, true); }
+    private int upgrade(ServerPlayer player, String track, boolean showResultPanel) {
         PlayerProgressionModifiers.UpgradeType type = switch (track.toLowerCase(java.util.Locale.ROOT)) {
             case "cooldown", "cdr" -> PlayerProgressionModifiers.UpgradeType.COOLDOWN;
             case "mana", "mu", "mana_usage" -> PlayerProgressionModifiers.UpgradeType.MANA;
@@ -659,7 +660,7 @@ public final class ForgeSoloFabric implements ModInitializer {
         skillRuntime.setCooldownReduction(player.getUUID(), progression.cooldownReduction(player.getUUID()));
         skillRuntime.setManaUsageReduction(player.getUUID(), progression.manaUsageReduction(player.getUUID()));
         player.sendSystemMessage(Component.literal("§aUpgrade applied. §f" + upgradeSummary(player)));
-        showPanel(player);
+        if (showResultPanel) showPanel(player);
         return 1;
     }
     private void panelAction(ServerPlayer player, String action) { if (action.startsWith("cast:")) cast(player, action.substring(5)); else if (action.startsWith("upgrade:")) upgrade(player, action.substring(8)); }
@@ -771,7 +772,7 @@ public final class ForgeSoloFabric implements ModInitializer {
             }
             case "upgrade" -> {
                 if (!target.matches("[a-z_]{1,24}")) yield false;
-                yield upgrade(player, target) == 1;
+                yield upgrade(player, target, false) == 1;
             }
             default -> false;
         };
