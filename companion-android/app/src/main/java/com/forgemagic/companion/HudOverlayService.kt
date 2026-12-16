@@ -318,7 +318,6 @@ class HudOverlayService : Service() {
         val commands = listOf(
             "WAYPOINTS" to "waypoints",
             "QUEST BOARD" to "quests",
-            "GACHA" to "gacha",
             "ARCANA" to "arcana",
             "CLASS STATUS" to "class",
             "PLAYER MENU" to "fern",
