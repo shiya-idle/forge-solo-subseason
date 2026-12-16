@@ -7,6 +7,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 JAVA = ROOT / "resource-pack/assets/forge_solo"
 OUT = ROOT / "bedrock-resource-pack"
+OVERLAY = ROOT / "bedrock-resource-pack-overlay"
 ARCHIVE = ROOT / "forge-solo-bedrock-26.3.mcpack"
 manifest_path = OUT / "manifest.json"
 try:
@@ -98,6 +99,16 @@ sound_defs = {
 icon_source = JAVA / "textures/gui/skill_panel.png"
 if icon_source.exists():
     shutil.copy2(icon_source, OUT / "pack_icon.png")
+
+# Kafal-converted Bedrock assets live outside OUT because OUT is regenerated on every build.
+# Merge the reviewed conversion over generated assets without destroying the source overlay.
+if OVERLAY.exists():
+    for source in sorted(OVERLAY.rglob("*")):
+        if source.is_file():
+            relative = source.relative_to(OVERLAY)
+            destination = OUT / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination)
 
 if ARCHIVE.exists():
     ARCHIVE.unlink()
