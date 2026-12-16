@@ -37,7 +37,7 @@ manifest = {
         "description": "Fern Bedrock resource assets",
         "type": "resources",
         "uuid": module_uuid,
-        "version": [1, 0, 2],
+        "version": [1, 0, 3],
     }],
 }
 (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
