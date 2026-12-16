@@ -1,17 +1,19 @@
 # Forge Solo Bedrock pack
 
-Target: Bedrock 26.40–26.70 with Geyser/Floodgate on Minecraft Java 26.3.
+Target Bedrock 26.40–26.70 with Geyser/Floodgate on Minecraft Java 26.3.
 
-## Permanent status panel
+## Permanent status HUD
 
-The Bedrock JSON UI override places the FERN / STATUS panel at the lower-left. Live HP, MANA, and THIRST values are supplied by the server action-bar feed. The panel is always enabled for Floodgate players; `/skills mana false` cannot hide it. Java players retain their existing HUD toggle.
+The pack inserts a FERN / STATUS panel into the Bedrock HUD root at the lower-left. The Fabric server refreshes HP, MANA, and THIRST values and proportional text bars every half second. The status panel is permanent for Floodgate players; `/skills mana false` cannot hide it. Java players retain their existing HUD toggle.
 
-## Skill panel
+## Skill controls
 
-Run `/skills panel` to open the native, tappable Cumulus skill form. Ability and upgrade selections are processed server-side. The form includes an explicit `× Close panel` button and the Bedrock form's normal close control. Mana and cooldown checks remain server-authoritative.
+Run `/skills panel` to open the native, tappable Cumulus skill form. It contains ability casts, upgrades, and an explicit `× Close panel` button. Selecting an ability or upgrade runs the server-side action. The form can be closed using its close button or the Bedrock form close control.
+
+The persistent right-side Java-style panel with an interactive close button is not implemented: Bedrock JSON UI resource-pack buttons cannot directly invoke arbitrary Fabric server callbacks or control server forms. The native form is the supported interactive Bedrock interface; `/skills panel` opens it.
 
 ## Build and compatibility
 
-Build with `python3 tools/build_bedrock_pack.py`. The script merges reviewed UI files from `bedrock-resource-pack-overlay/`. Install the resulting `forge-solo-bedrock-26.3.mcpack` in Geyser's `packs` folder and restart/reload Geyser.
+Build with `python3 tools/build_bedrock_pack.py`. The script merges reviewed files from `bedrock-resource-pack-overlay/`. Install the resulting `forge-solo-bedrock-26.3.mcpack` in Geyser's `packs` folder and restart/reload Geyser.
 
-Bedrock JSON UI overrides are client-side and version-sensitive. Verify on the actual target Bedrock versions and device families before making the pack mandatory.
+Bedrock JSON UI overrides are client-side and version-sensitive. Verify on the exact target Bedrock versions and device families before making the pack mandatory.

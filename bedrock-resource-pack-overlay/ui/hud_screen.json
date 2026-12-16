@@ -1,17 +1,7 @@
 {
   "namespace": "hud",
-  "hud_actionbar_text": {
+  "fern_status_panel": {
     "type": "image",
-    "size": [
-      194,
-      62
-    ],
-    "anchor_from": "bottom_left",
-    "anchor_to": "bottom_left",
-    "offset": [
-      8,
-      -58
-    ],
     "texture": "textures/ui/Black",
     "color": [
       0.035,
@@ -19,10 +9,20 @@
       0.105
     ],
     "alpha": 0.94,
-    "layer": 90,
+    "size": [
+      194,
+      76
+    ],
+    "anchor_from": "bottom_left",
+    "anchor_to": "bottom_left",
+    "offset": [
+      8,
+      -76
+    ],
+    "layer": 100,
     "controls": [
       {
-        "forge_status_accent": {
+        "fern_status_accent": {
           "type": "image",
           "texture": "textures/ui/Black",
           "color": [
@@ -30,37 +30,22 @@
             0.82,
             0.88
           ],
+          "alpha": 1,
           "size": [
             3,
-            62
+            76
           ],
-          "anchor_from": "top_left",
-          "anchor_to": "top_left",
-          "layer": 91
-        }
-      },
-      {
-        "forge_status_title": {
-          "type": "label",
-          "text": "FERN / STATUS",
-          "color": [
-            0.9,
-            0.95,
-            1
-          ],
-          "font_size": "small",
           "anchor_from": "top_left",
           "anchor_to": "top_left",
           "offset": [
-            10,
-            5
+            0,
+            0
           ],
-          "layer": 92,
-          "shadow": true
+          "layer": 101
         }
       },
       {
-        "forge_status_values": {
+        "fern_status_text": {
           "type": "label",
           "text": "$actionbar_text",
           "color": [
@@ -72,22 +57,36 @@
           "anchor_from": "top_left",
           "anchor_to": "top_left",
           "offset": [
-            10,
-            19
+            9,
+            5
           ],
           "size": [
-            176,
-            39
+            178,
+            66
           ],
           "max_size": [
-            176,
-            39
+            178,
+            66
           ],
           "text_alignment": "left",
-          "layer": 92,
+          "layer": 102,
           "shadow": true,
-          "localize": false
+          "localize": false,
+          "enable_profanity_filter": false
         }
+      }
+    ]
+  },
+  "root_panel": {
+    "modifications": [
+      {
+        "array_name": "controls",
+        "operation": "insert_front",
+        "value": [
+          {
+            "fern_status_panel@hud.fern_status_panel": {}
+          }
+        ]
       }
     ]
   }

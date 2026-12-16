@@ -80,18 +80,26 @@ jobs:
               manifest = json.loads(pack.read("manifest.json"))
           assert manifest["format_version"] == 2
           assert manifest["header"]["min_engine_version"] == [26, 40, 0]
-          assert manifest["header"]["version"] == [1, 0, 2]
+          assert manifest["header"]["version"] == [1, 0, 3]
           assert any(module.get("type") == "resources" for module in manifest["modules"])
           with zipfile.ZipFile(archive) as pack:
               ui_defs = json.loads(pack.read("ui/_ui_defs.json"))
               hud = json.loads(pack.read("ui/hud_screen.json"))
           assert "ui/hud_screen.json" in ui_defs["ui_defs"]
           assert hud["namespace"] == "hud"
-          status = hud["hud_actionbar_text"]
+          status = hud["fern_status_panel"]
           assert status["anchor_from"] == "bottom_left"
           assert status["anchor_to"] == "bottom_left"
-          assert any(control.get("forge_status_values", {}).get("text") == "$actionbar_text"
-                     for control in status["controls"])
+          assert status["size"] == [194, 76]
+          assert "root_panel" in hud
+          modifications = hud["root_panel"]["modifications"]
+          assert any(
+              item.get("array_name") == "controls"
+              and any("fern_status_panel@hud.fern_status_panel" in control
+                      for control in item.get("value", [{}])[0])
+              for item in modifications
+          )
+          assert "$actionbar_text" in json.dumps(status)
           print(f"Validated {archive} ({archive.stat().st_size} bytes), including Bedrock HUD UI")
           PY
       - uses: actions/upload-artifact@v4
