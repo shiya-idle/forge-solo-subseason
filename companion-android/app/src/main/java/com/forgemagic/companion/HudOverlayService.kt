@@ -9,18 +9,36 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class HudOverlayService : Service() {
     private lateinit var windows: WindowManager
+    private val main = Handler(Looper.getMainLooper())
+    private val network = Executors.newSingleThreadScheduledExecutor()
     private var statusView: View? = null
     private var skillsView: View? = null
     private var reopenView: View? = null
+    private lateinit var hpLine: TextView
+    private lateinit var manaLine: TextView
+    private lateinit var thirstLine: TextView
+    private lateinit var classLine: TextView
+    private lateinit var rankLine: TextView
+    private lateinit var upgradeLine: TextView
+    private lateinit var connectionLine: TextView
+    private lateinit var skillList: LinearLayout
+    private var lastSkillsSignature = ""
 
     override fun onCreate() {
         super.onCreate()
@@ -42,7 +60,7 @@ class HudOverlayService : Service() {
         } else {
             @Suppress("DEPRECATION") Notification.Builder(this)
         }.setContentTitle("Forge Solo HUD")
-            .setContentText("Floating HUD is active")
+            .setContentText("Connected companion HUD")
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .build()
         startForeground(41, notification)
@@ -51,7 +69,7 @@ class HudOverlayService : Service() {
     private fun panel(title: String): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(18, 14, 18, 14)
-        setBackgroundColor(Color.argb(232, 8, 19, 39))
+        setBackgroundColor(Color.argb(238, 8, 19, 39))
         addView(TextView(this@HudOverlayService).apply {
             text = title
             setTextColor(Color.rgb(76, 205, 255))
@@ -60,14 +78,14 @@ class HudOverlayService : Service() {
         })
     }
 
-    private fun line(parent: LinearLayout, text: String, color: Int = Color.WHITE) {
-        parent.addView(TextView(this).apply {
-            this.text = text
+    private fun line(parent: LinearLayout, value: String, color: Int = Color.WHITE): TextView =
+        TextView(this).apply {
+            text = value
             setTextColor(color)
             textSize = 12f
             setPadding(0, 7, 0, 0)
-        })
-    }
+            parent.addView(this)
+        }
 
     @Suppress("DEPRECATION")
     private fun legacyWindowType(): Int = WindowManager.LayoutParams.TYPE_PHONE
@@ -78,8 +96,7 @@ class HudOverlayService : Service() {
             WindowManager.LayoutParams.WRAP_CONTENT,
             if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             else legacyWindowType(),
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             this.gravity = gravity
@@ -88,20 +105,25 @@ class HudOverlayService : Service() {
         }
 
     private fun showStatusPanel() {
-        val view = panel("FERN  /  STATUS").apply {
-            line(this, "HP       -- / --", Color.rgb(255, 110, 125))
-            line(this, "MANA  -- / --", Color.rgb(92, 175, 255))
-            line(this, "THIRST  -- / --", Color.rgb(70, 215, 220))
-        }
+        val view = panel("FERN  /  STATUS")
+        hpLine = line(view, "HP       -- / --", Color.rgb(255, 110, 125))
+        manaLine = line(view, "MANA  -- / --", Color.rgb(92, 175, 255))
+        thirstLine = line(view, "THIRST  -- / --", Color.rgb(70, 215, 220))
+        connectionLine = line(view, "SERVER  DISCONNECTED", Color.LTGRAY)
         statusView = view
         windows.addView(view, params(Gravity.BOTTOM or Gravity.START))
     }
 
     private fun showSkillsPanel() {
         val view = panel("SKILL LOADOUT")
-        line(view, "CLASS       --")
-        line(view, "RANK         --")
-        line(view, "Skills will appear after server pairing.")
+        classLine = line(view, "CLASS       --")
+        rankLine = line(view, "RANK         --")
+        upgradeLine = line(view, "POINTS      --", Color.rgb(255, 205, 112))
+        skillList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        view.addView(skillList)
+        addActionButton(view, "+ COOLDOWN", "upgrade", "cooldown")
+        addActionButton(view, "+ MANA", "upgrade", "mana")
+        addActionButton(view, "+ STRENGTH", "upgrade", "strength")
         val close = TextView(this).apply {
             text = "×  Close"
             setTextColor(Color.rgb(255, 205, 112))
@@ -115,8 +137,17 @@ class HudOverlayService : Service() {
         }
         view.addView(close)
         skillsView = view
-        val p = params(Gravity.END or Gravity.CENTER_VERTICAL).apply { x = 12 }
-        windows.addView(view, p)
+        windows.addView(view, params(Gravity.END or Gravity.CENTER_VERTICAL).apply { x = 12 })
+    }
+
+    private fun addActionButton(parent: LinearLayout, label: String, action: String, target: String) {
+        parent.addView(TextView(this).apply {
+            text = "[ $label ]"
+            setTextColor(Color.WHITE)
+            textSize = 12f
+            setPadding(0, 8, 0, 0)
+            setOnClickListener { sendAction(action, target) }
+        })
     }
 
     private fun showReopenChip() {
@@ -137,10 +168,113 @@ class HudOverlayService : Service() {
         windows.addView(chip, params(Gravity.END or Gravity.CENTER_VERTICAL))
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int =
-        START_STICKY
+    private fun startPolling() {
+        network.scheduleWithFixedDelay({ fetchSnapshot() }, 0, 1500, TimeUnit.MILLISECONDS)
+    }
+
+    private fun fetchSnapshot() {
+        val prefs = getSharedPreferences("forge_companion", MODE_PRIVATE)
+        val base = prefs.getString("server_url", null)?.trimEnd('/')
+        val token = SecureTokenStore.load(this)
+        if (base.isNullOrBlank() || token.isNullOrBlank()) {
+            main.post { connectionLine.text = "SERVER  NOT PAIRED" }
+            return
+        }
+        try {
+            val connection = (URL("$base/snapshot").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 3500
+                readTimeout = 3500
+                setRequestProperty("Authorization", "Bearer $token")
+            }
+            val code = connection.responseCode
+            val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+            connection.disconnect()
+            if (code !in 200..299) {
+                val message = runCatching { JSONObject(body).optString("error", "HTTP $code") }.getOrDefault("HTTP $code")
+                main.post { connectionLine.text = "SERVER  $message" }
+                return
+            }
+            val data = JSONObject(body)
+            main.post { renderSnapshot(data) }
+        } catch (_: Exception) {
+            main.post { connectionLine.text = "SERVER  RECONNECTING…" }
+        }
+    }
+
+    private fun renderSnapshot(data: JSONObject) {
+        val hp = data.optDouble("health", 0.0)
+        val maxHp = data.optDouble("maxHealth", 0.0)
+        val mana = data.optDouble("mana", 0.0)
+        val maxMana = data.optDouble("maxMana", 0.0)
+        val thirst = data.optDouble("thirst", 0.0)
+        hpLine.text = "HP       ${hp.toInt()} / ${maxHp.toInt()}"
+        manaLine.text = "MANA  ${mana.toInt()} / ${maxMana.toInt()}"
+        thirstLine.text = "THIRST  ${thirst.toInt()} / 100"
+        classLine.text = "CLASS       ${data.optString("classId", "--").uppercase()}"
+        rankLine.text = "RANK         ${data.optInt("rank", 0)}"
+        upgradeLine.text = "POINTS      ${data.optInt("upgradePoints", 0)}"
+        connectionLine.text = "SERVER  CONNECTED"
+        val skills = data.optJSONArray("skills") ?: return
+        val signature = skills.toString()
+        if (signature != lastSkillsSignature) {
+            lastSkillsSignature = signature
+            skillList.removeAllViews()
+            for (i in 0 until skills.length()) {
+                val skill = skills.optJSONObject(i) ?: continue
+                val id = skill.optString("id")
+                val name = skill.optString("name", id)
+                val cost = skill.optInt("manaCost", 0)
+                val cooldown = skill.optDouble("cooldownSeconds", 0.0)
+                skillList.addView(TextView(this).apply {
+                    text = "[ CAST ] $name  ·  $cost MP  ·  ${cooldown}s"
+                    setTextColor(Color.rgb(165, 215, 255))
+                    textSize = 12f
+                    setPadding(0, 9, 0, 0)
+                    setOnClickListener { sendAction("cast", id) }
+                })
+            }
+        }
+    }
+
+    private fun sendAction(action: String, target: String) {
+        network.execute {
+            try {
+                val prefs = getSharedPreferences("forge_companion", MODE_PRIVATE)
+                val base = prefs.getString("server_url", null)?.trimEnd('/') ?: return@execute
+                val token = SecureTokenStore.load(this) ?: return@execute
+                val connection = (URL("$base/action").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 3500
+                    readTimeout = 3500
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("Authorization", "Bearer $token")
+                }
+                connection.outputStream.use {
+                    it.write(JSONObject().put("action", action).put("target", target).toString().toByteArray(Charsets.UTF_8))
+                }
+                val code = connection.responseCode
+                val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                connection.disconnect()
+                val accepted = code in 200..299 && JSONObject(body).optBoolean("accepted", false)
+                main.post { connectionLine.text = if (accepted) "SERVER  ACTION SENT" else "SERVER  ACTION REJECTED" }
+            } catch (_: Exception) {
+                main.post { connectionLine.text = "SERVER  ACTION FAILED" }
+            }
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (network.isShutdown) return START_NOT_STICKY
+        if (pollingStarted.compareAndSet(false, true)) startPolling()
+        return START_STICKY
+    }
 
     override fun onDestroy() {
+        network.shutdownNow()
         listOfNotNull(statusView, skillsView, reopenView).forEach {
             runCatching { windows.removeView(it) }
         }
@@ -151,4 +285,8 @@ class HudOverlayService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        private val pollingStarted = java.util.concurrent.atomic.AtomicBoolean(false)
+    }
 }
