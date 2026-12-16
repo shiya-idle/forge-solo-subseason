@@ -57,8 +57,11 @@ final class CompanionHttpBridge implements AutoCloseable {
     String issuePairingCode(ServerPlayer player) {
         String code = randomToken(6).substring(0, 8).toUpperCase(java.util.Locale.ROOT);
         long expiry = System.currentTimeMillis() + PAIR_TTL_MS;
-        pairingCodes.entrySet().removeIf(entry -> entry.getValue().playerId().equals(player.getUUID()));
-        sessions.entrySet().removeIf(entry -> entry.getValue().playerId().equals(player.getUUID()));
+        long now = System.currentTimeMillis();
+        pairingCodes.entrySet().removeIf(entry -> entry.getValue().expiresAt() < now
+                || entry.getValue().playerId().equals(player.getUUID()));
+        sessions.entrySet().removeIf(entry -> entry.getValue().expiresAt() < now
+                || entry.getValue().playerId().equals(player.getUUID()));
         lastActionAt.remove(player.getUUID());
         pairingCodes.put(code, new PairingCode(player.getUUID(), expiry));
         return code;
@@ -73,9 +76,14 @@ final class CompanionHttpBridge implements AutoCloseable {
     private void handlePair(HttpExchange exchange) throws IOException {
         if (!"POST".equals(exchange.getRequestMethod())) { reply(exchange, 405, error("method_not_allowed")); return; }
         if (!allowPairAttempt()) { reply(exchange, 429, error("pair_rate_limited")); return; }
+        pairingCodes.entrySet().removeIf(entry -> entry.getValue().expiresAt() < System.currentTimeMillis());
         JsonObject body = readJson(exchange);
-        if (body == null || !body.has("code")) { reply(exchange, 400, error("invalid_request")); return; }
+        if (body == null || !body.has("code") || !body.get("code").isJsonPrimitive()
+                || !body.getAsJsonPrimitive("code").isString()) {
+            reply(exchange, 400, error("invalid_request")); return;
+        }
         String code = body.get("code").getAsString().trim().toUpperCase(java.util.Locale.ROOT);
+        if (!code.matches("[A-Z0-9_-]{8}")) { reply(exchange, 400, error("invalid_request")); return; }
         PairingCode pending = pairingCodes.remove(code);
         if (pending == null || pending.expiresAt() < System.currentTimeMillis()) {
             reply(exchange, 401, error("invalid_or_expired_pairing_code")); return;
@@ -113,6 +121,8 @@ final class CompanionHttpBridge implements AutoCloseable {
         if (session == null || session.expiresAt() < System.currentTimeMillis()) {
             reply(exchange, 401, error("unauthorized")); return;
         }
+        pairingCodes.entrySet().removeIf(entry -> entry.getValue().playerId().equals(session.playerId()));
+        lastActionAt.remove(session.playerId());
         JsonObject result = new JsonObject();
         result.addProperty("revoked", true);
         reply(exchange, 200, result);
