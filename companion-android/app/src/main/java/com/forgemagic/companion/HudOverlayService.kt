@@ -166,7 +166,10 @@ class HudOverlayService : Service() {
             text = "[ $label ]"
             setTextColor(Color.WHITE)
             textSize = 12f
-            setPadding(0, 8, 0, 0)
+            gravity = Gravity.CENTER_VERTICAL
+            minHeight = dp(40)
+            setPadding(dp(10), 0, dp(10), 0)
+            setBackgroundColor(Color.rgb(19, 42, 69))
             setOnClickListener { sendAction(action, target) }
         })
     }
@@ -256,7 +259,10 @@ class HudOverlayService : Service() {
                     text = "[ CAST ] $name  ·  $cost MP  ·  ${cooldown}s"
                     setTextColor(Color.rgb(165, 215, 255))
                     textSize = 12f
-                    setPadding(0, 9, 0, 0)
+                    gravity = Gravity.CENTER_VERTICAL
+                    minHeight = dp(42)
+                    setPadding(dp(8), 0, dp(8), 0)
+                    setBackgroundColor(Color.rgb(15, 34, 58))
                     setOnClickListener { sendAction("cast", id) }
                 })
             }
