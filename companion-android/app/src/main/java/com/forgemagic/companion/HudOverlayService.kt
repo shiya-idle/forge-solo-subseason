@@ -399,15 +399,15 @@ class HudOverlayService : Service() {
         val mana = data.optDouble("mana", 0.0)
         val maxMana = data.optDouble("maxMana", 0.0)
         val thirst = data.optDouble("thirst", 0.0)
-        hpLine.text = "HP       \${hp.toInt()} / \${maxHp.toInt()}"
-        manaLine.text = "MANA  \${mana.toInt()} / \${maxMana.toInt()}"
-        thirstLine.text = "THIRST  \${thirst.toInt()} / 100"
+        hpLine.text = "HP       ${hp.toInt()} / ${maxHp.toInt()}"
+        manaLine.text = "MANA  ${mana.toInt()} / ${maxMana.toInt()}"
+        thirstLine.text = "THIRST  ${thirst.toInt()} / 100"
         hpBar.progress = if (maxHp > 0) ((hp / maxHp) * 100).toInt().coerceIn(0, 100) else 0
         manaBar.progress = if (maxMana > 0) ((mana / maxMana) * 100).toInt().coerceIn(0, 100) else 0
         thirstBar.progress = thirst.toInt().coerceIn(0, 100)
-        classLine.text = "CLASS  \${data.optString("classId", "--").uppercase()}"
-        rankLine.text = "RANK  \${data.optInt("rank", 0)}"
-        upgradeLine.text = "UPGRADE POINTS  \${data.optInt("upgradePoints", 0)}"
+        classLine.text = "CLASS  ${data.optString("classId", "--").uppercase()}"
+        rankLine.text = "RANK  ${data.optInt("rank", 0)}"
+        upgradeLine.text = "UPGRADE POINTS  ${data.optInt("upgradePoints", 0)}"
         connectionLine.text = "SERVER  CONNECTED"
         if (currentTab == TAB_SKILLS && skillsView != null) renderSkills(force = false)
     }
