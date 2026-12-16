@@ -2,7 +2,6 @@ package com.forgemagic.fabric;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import net.minecraft.server.MinecraftServer;
@@ -55,7 +54,7 @@ final class CompanionHttpBridge implements AutoCloseable {
     }
 
     String issuePairingCode(ServerPlayer player) {
-        String code = randomToken(5).substring(0, 8).toUpperCase(java.util.Locale.ROOT);
+        String code = randomToken(6).substring(0, 8).toUpperCase(java.util.Locale.ROOT);
         long expiry = System.currentTimeMillis() + PAIR_TTL_MS;
         pairingCodes.entrySet().removeIf(entry -> entry.getValue().playerId().equals(player.getUUID()));
         pairingCodes.put(code, new PairingCode(player.getUUID(), expiry));
