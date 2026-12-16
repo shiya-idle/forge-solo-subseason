@@ -1,0 +1,94 @@
+{
+  "namespace": "hud",
+  "hud_actionbar_text": {
+    "type": "image",
+    "size": [
+      194,
+      62
+    ],
+    "anchor_from": "bottom_left",
+    "anchor_to": "bottom_left",
+    "offset": [
+      8,
+      -58
+    ],
+    "texture": "textures/ui/Black",
+    "color": [
+      0.035,
+      0.075,
+      0.105
+    ],
+    "alpha": 0.94,
+    "layer": 90,
+    "controls": [
+      {
+        "forge_status_accent": {
+          "type": "image",
+          "texture": "textures/ui/Black",
+          "color": [
+            0.18,
+            0.82,
+            0.88
+          ],
+          "size": [
+            3,
+            62
+          ],
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "layer": 91
+        }
+      },
+      {
+        "forge_status_title": {
+          "type": "label",
+          "text": "FERN / STATUS",
+          "color": [
+            0.9,
+            0.95,
+            1
+          ],
+          "font_size": "small",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            10,
+            5
+          ],
+          "layer": 92,
+          "shadow": true
+        }
+      },
+      {
+        "forge_status_values": {
+          "type": "label",
+          "text": "$actionbar_text",
+          "color": [
+            0.92,
+            0.95,
+            1
+          ],
+          "font_size": "small",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            10,
+            19
+          ],
+          "size": [
+            176,
+            39
+          ],
+          "max_size": [
+            176,
+            39
+          ],
+          "text_alignment": "left",
+          "layer": 92,
+          "shadow": true,
+          "localize": false
+        }
+      }
+    ]
+  }
+}
