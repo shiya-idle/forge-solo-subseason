@@ -143,7 +143,7 @@ final class CompanionHttpBridge implements AutoCloseable {
         }
         String action = body.getAsJsonPrimitive("action").getAsString();
         String target = body.getAsJsonPrimitive("target").getAsString();
-        if (action.length() > 16 || target.length() > 96) {
+        if (action.length() > 16 || target.length() > 160) {
             reply(exchange, 400, error("invalid_request")); return;
         }
         try {
