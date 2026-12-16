@@ -805,8 +805,13 @@ public final class ForgeSoloFabric implements ModInitializer {
                 "waypoint", "claims", "forge");
         if (!allowedRoots.contains(root) || command.startsWith("fern companion")) return false;
         MinecraftServer currentServer = player.level().getServer();
-        return currentServer != null
-                && currentServer.getCommands().performPrefixedCommand(player.createCommandSourceStack(), command) > 0;
+        if (currentServer == null) return false;
+        try {
+            return currentServer.getCommands().getDispatcher()
+                    .execute(command, player.createCommandSourceStack()) > 0;
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException error) {
+            return false;
+        }
     }
 
     private String hudSnapshot(ServerPlayer player) {
