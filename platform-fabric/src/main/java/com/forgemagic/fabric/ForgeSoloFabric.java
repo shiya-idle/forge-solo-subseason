@@ -1,5 +1,7 @@
 package com.forgemagic.fabric;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.forgemagic.api.ClassId;
 import com.forgemagic.api.ManaState;
 import com.forgemagic.api.SkillDefinition;
@@ -688,6 +690,63 @@ public final class ForgeSoloFabric implements ModInitializer {
         return "▰".repeat(filled) + "§8" + "▱".repeat(10 - filled);
     }
     private ClassId classFor(ServerPlayer player) { ClassId granted = adminPolicy.classFor(player, ClassId.NOVICE); return granted != ClassId.NOVICE ? granted : java.util.Optional.ofNullable(playerClasses.get(player.getUUID())).orElse(ClassId.NOVICE); }
+    /**
+     * Read-only, structured snapshot for the Android companion bridge.
+     * Call only from the server thread; the bridge must never expose this object directly
+     * to unauthenticated clients.
+     */
+    public JsonObject companionSnapshot(ServerPlayer player) {
+        UUID id = player.getUUID();
+        ManaState manaState = skillRuntime.mana(id);
+        double mana = manaState == null ? 100.0 : manaState.current();
+        double maxMana = manaState == null ? 100.0 : manaState.maximum();
+        ClassId playerClass = classFor(player);
+        JsonObject snapshot = new JsonObject();
+        snapshot.addProperty("protocol", 1);
+        snapshot.addProperty("playerId", id.toString());
+        snapshot.addProperty("health", player.getHealth());
+        snapshot.addProperty("maxHealth", player.getMaxHealth());
+        snapshot.addProperty("mana", mana);
+        snapshot.addProperty("maxMana", maxMana);
+        snapshot.addProperty("thirst", thirst.value(id));
+        snapshot.addProperty("classId", playerClass.name().toLowerCase(java.util.Locale.ROOT));
+        snapshot.addProperty("rank", adminPolicy.skillLevel(player));
+        snapshot.addProperty("upgradePoints", progression.upgradePoints(id));
+        snapshot.addProperty("connected", player.isAlive());
+        JsonArray skills = new JsonArray();
+        for (SkillDefinition skill : ContentCatalog.routeSkills(playerClass)) {
+            JsonObject entry = new JsonObject();
+            entry.addProperty("id", skill.id());
+            entry.addProperty("name", skill.displayName());
+            entry.addProperty("description", skill.description());
+            entry.addProperty("manaCost", skill.baseMana());
+            entry.addProperty("cooldownSeconds", skill.baseCooldownSeconds());
+            skills.add(entry);
+        }
+        snapshot.add("skills", skills);
+        return snapshot;
+    }
+
+    /**
+     * Narrow action entry point for an authenticated companion session.
+     * Only the two documented action types are accepted; callers must dispatch on
+     * the Minecraft server thread and bind the session to this exact player.
+     */
+    public boolean companionAction(ServerPlayer player, String action, String target) {
+        if (player == null || action == null || target == null || target.length() > 96) return false;
+        return switch (action) {
+            case "cast" -> {
+                if (!target.matches("[a-z0-9_.-]{1,64}")) yield false;
+                yield cast(player, target) == 1;
+            }
+            case "upgrade" -> {
+                if (!target.matches("[a-z_]{1,24}")) yield false;
+                yield upgrade(player, target) == 1;
+            }
+            default -> false;
+        };
+    }
+
     private String hudSnapshot(ServerPlayer player) {
         ManaState state = skillRuntime.mana(player.getUUID());
         double mana = state == null ? 100.0 : state.current();
