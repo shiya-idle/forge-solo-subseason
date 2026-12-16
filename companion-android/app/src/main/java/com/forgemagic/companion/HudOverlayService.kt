@@ -18,7 +18,7 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import org.json.JSONObject
-import java.net.HttpURLConnection
+import javax.net.ssl.HttpsURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -181,8 +181,9 @@ class HudOverlayService : Service() {
             return
         }
         try {
-            val connection = (URL("$base/snapshot").openConnection() as HttpURLConnection).apply {
+            val connection = (URL("$base/snapshot").openConnection() as HttpsURLConnection).apply {
                 requestMethod = "GET"
+                instanceFollowRedirects = false
                 connectTimeout = 3500
                 readTimeout = 3500
                 setRequestProperty("Authorization", "Bearer $token")
@@ -246,6 +247,7 @@ class HudOverlayService : Service() {
                 val token = SecureTokenStore.load(this) ?: return@execute
                 val connection = (URL("$base/action").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
+                    instanceFollowRedirects = false
                     connectTimeout = 3500
                     readTimeout = 3500
                     doOutput = true
@@ -275,6 +277,7 @@ class HudOverlayService : Service() {
 
     override fun onDestroy() {
         network.shutdownNow()
+        pollingStarted.set(false)
         listOfNotNull(statusView, skillsView, reopenView).forEach {
             runCatching { windows.removeView(it) }
         }
