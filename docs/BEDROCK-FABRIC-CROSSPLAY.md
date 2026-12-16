@@ -1,6 +1,8 @@
 # Bedrock Crossplay on the Fabric Server
 
-This project targets a **dedicated Fabric server** with Geyser-Fabric and Floodgate-Fabric. Do not install Paper/Spigot plugins on this server.
+This project targets a **dedicated Fabric server** with Geyser-Fabric and Floodgate-Fabric. The Bedrock resource-pack target is **Bedrock 26.71** (latest stable as of 2026-12-16). Do not install Paper/Spigot plugins on this server.
+
+**Crossplay support gate:** Geyser's currently published supported-version page lists Bedrock 26.40–26.70, not 26.71. Do not claim 26.71 connectivity until a Geyser build explicitly supports it and a real 26.71 client successfully joins. Keep the pack optional during this test. The repository's Fabric mod/server target remains Minecraft Java 26.3; keep the Geyser build aligned with that Java protocol target.
 
 ## Runtime components
 
