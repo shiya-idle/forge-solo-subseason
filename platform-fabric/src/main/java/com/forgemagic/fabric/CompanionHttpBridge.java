@@ -50,6 +50,7 @@ final class CompanionHttpBridge implements AutoCloseable {
         http.createContext("/pair", this::handlePair);
         http.createContext("/snapshot", this::handleSnapshot);
         http.createContext("/action", this::handleAction);
+        http.createContext("/revoke", this::handleRevoke);
         http.start();
     }
 
@@ -101,6 +102,20 @@ final class CompanionHttpBridge implements AutoCloseable {
         } catch (Exception error) {
             reply(exchange, 503, error("server_busy"));
         }
+    }
+
+    private void handleRevoke(HttpExchange exchange) throws IOException {
+        if (!"POST".equals(exchange.getRequestMethod())) { reply(exchange, 405, error("method_not_allowed")); return; }
+        String header = exchange.getRequestHeaders().getFirst("Authorization");
+        if (header == null || !header.startsWith("Bearer ")) { reply(exchange, 401, error("unauthorized")); return; }
+        String token = header.substring(7).trim();
+        Session session = sessions.remove(token);
+        if (session == null || session.expiresAt() < System.currentTimeMillis()) {
+            reply(exchange, 401, error("unauthorized")); return;
+        }
+        JsonObject result = new JsonObject();
+        result.addProperty("revoked", true);
+        reply(exchange, 200, result);
     }
 
     private void handleAction(HttpExchange exchange) throws IOException {
