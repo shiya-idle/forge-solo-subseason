@@ -84,6 +84,7 @@ public final class ForgeSoloFabric implements ModInitializer {
     private final Map<UUID, ReturnPoint> lastMainWorldPlaces = new ConcurrentHashMap<>();
     private ExtremeNightmareService difficulty;
     private long serverStartedAtMillis;
+    private CompanionHttpBridge companionBridge;
 
     @Override
     public void onInitialize() {
@@ -179,6 +180,8 @@ public final class ForgeSoloFabric implements ModInitializer {
             var questNpcCommand = Commands.literal("questnpc").requires(adminCommand)
                     .then(Commands.literal("spawn").executes(ctx -> { questBoard.spawnNpc(ctx.getSource().getPlayerOrException()); return 1; }));
             dispatcher.register(Commands.literal("fern").then(mobCommand).then(questNpcCommand));
+            dispatcher.register(Commands.literal("fern").then(Commands.literal("companion")
+                    .then(Commands.literal("pair").executes(ctx -> issueCompanionPairing(ctx.getSource().getPlayerOrException())))));
             var musicCommand = Commands.literal("music")
                     .executes(ctx -> music.list(ctx.getSource().getPlayerOrException()))
                     .then(Commands.literal("list").executes(ctx -> music.list(ctx.getSource().getPlayerOrException())))
@@ -293,7 +296,13 @@ public final class ForgeSoloFabric implements ModInitializer {
         });
         ServerTickEvents.END_SERVER_TICK.register(this::tick);
         ServerLifecycleEvents.SERVER_STARTED.register(this::applyWorldBorder);
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> { if (claimStorage != null) claimStorage.save(claims); vendor.save(); questBoard.save(); });
+        ServerLifecycleEvents.SERVER_STARTED.register(this::startCompanionBridge);
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            if (companionBridge != null) { companionBridge.close(); companionBridge = null; }
+            if (claimStorage != null) claimStorage.save(claims);
+            vendor.save();
+            questBoard.save();
+        });
         LOGGER.info("Forge Solo Subseason Fabric {} initialized; loaded claims={}, claim storage ready={}", config.version(), Math.max(0, loadedClaims), claimStorageReady);
     }
 
@@ -689,6 +698,27 @@ public final class ForgeSoloFabric implements ModInitializer {
         int filled = maximum <= 0.0 ? 0 : (int) Math.round(Math.max(0.0, Math.min(1.0, current / maximum)) * 10.0);
         return "▰".repeat(filled) + "§8" + "▱".repeat(10 - filled);
     }
+    private void startCompanionBridge(MinecraftServer server) {
+        try {
+            companionBridge = new CompanionHttpBridge(this, server);
+            LOGGER.info("Forge Solo companion bridge listening on 127.0.0.1:8765; expose it only through an authenticated TLS reverse proxy.");
+        } catch (java.io.IOException error) {
+            companionBridge = null;
+            LOGGER.error("Could not start the Forge Solo companion bridge.", error);
+        }
+    }
+
+    private int issueCompanionPairing(ServerPlayer player) {
+        if (companionBridge == null) {
+            player.sendSystemMessage(Component.literal("§cThe companion bridge is unavailable. Ask the server operator to check the server log."));
+            return 0;
+        }
+        String code = companionBridge.issuePairingCode(player);
+        player.sendSystemMessage(Component.literal("§bForge Solo companion pairing code: §f" + code
+                + " §7(90 seconds, one use). Enter it in the companion app. Keep it private."));
+        return 1;
+    }
+
     private ClassId classFor(ServerPlayer player) { ClassId granted = adminPolicy.classFor(player, ClassId.NOVICE); return granted != ClassId.NOVICE ? granted : java.util.Optional.ofNullable(playerClasses.get(player.getUUID())).orElse(ClassId.NOVICE); }
     /**
      * Read-only, structured snapshot for the Android companion bridge.
