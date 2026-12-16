@@ -136,11 +136,16 @@ final class CompanionHttpBridge implements AutoCloseable {
         Long previous = lastActionAt.put(session.playerId(), now);
         if (previous != null && now - previous < 180) { reply(exchange, 429, error("action_rate_limited")); return; }
         JsonObject body = readJson(exchange);
-        if (body == null || !body.has("action") || !body.has("target")) {
+        if (body == null || !body.has("action") || !body.has("target")
+                || !body.get("action").isJsonPrimitive() || !body.getAsJsonPrimitive("action").isString()
+                || !body.get("target").isJsonPrimitive() || !body.getAsJsonPrimitive("target").isString()) {
             reply(exchange, 400, error("invalid_request")); return;
         }
-        String action = body.get("action").getAsString();
-        String target = body.get("target").getAsString();
+        String action = body.getAsJsonPrimitive("action").getAsString();
+        String target = body.getAsJsonPrimitive("target").getAsString();
+        if (action.length() > 16 || target.length() > 96) {
+            reply(exchange, 400, error("invalid_request")); return;
+        }
         try {
             boolean accepted = onServer(() -> {
                 ServerPlayer player = server.getPlayerList().getPlayer(session.playerId());
