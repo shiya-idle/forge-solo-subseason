@@ -341,7 +341,7 @@ public final class ForgeSoloFabric implements ModInitializer {
             }
             if (server.getTickCount() % 20 == 0) FernItemBindingService.bindInventory(player);
             skillRuntime.regenerate(id, config.manaRegenPerSecond() / 2.0);
-            if (settings.getOrDefault(id, PlayerSettings.defaults()).manaHud()) sendLegacyHud(player);
+            if (BedrockCompatibility.isBedrockPlayer(id) || settings.getOrDefault(id, PlayerSettings.defaults()).manaHud()) sendLegacyHud(player);
             if (server.getTickCount() % 20 == 0) { thirst.tick(player); difficulty.tick(player); }
         }
         vendor.tick(System.currentTimeMillis());
@@ -671,13 +671,21 @@ public final class ForgeSoloFabric implements ModInitializer {
     }
     private void sendLegacyHud(ServerPlayer player) {
         if (BedrockCompatibility.isBedrockPlayer(player.getUUID())) {
-            String status = "§cHP §f" + healthText(player) + "\n"
-                    + "§9MANA §f" + manaText(player) + "\n"
-                    + "§bTHIRST §f" + thirst.bar(player.getUUID());
+            String status = "§bFERN / STATUS\n"
+                    + "§cHP §f" + healthText(player) + " §c" + statusBar(player.getHealth(), player.getMaxHealth()) + "\n"
+                    + "§9MANA §f" + manaText(player) + " §9" + statusBar(
+                            skillRuntime.mana(player.getUUID()) == null ? 100.0 : skillRuntime.mana(player.getUUID()).current(),
+                            skillRuntime.mana(player.getUUID()) == null ? 100.0 : skillRuntime.mana(player.getUUID()).maximum()) + "\n"
+                    + "§bTHIRST §f" + String.format(java.util.Locale.ROOT, "%.0f/100", thirst.value(player.getUUID()))
+                    + " §b" + statusBar(thirst.value(player.getUUID()), 100.0);
             player.sendSystemMessage(Component.literal(status), true);
             return;
         }
         player.sendSystemMessage(Component.literal("§c❤ " + healthText(player) + " §b✦ " + manaText(player) + " §3💧 " + thirst.bar(player.getUUID())), true);
+    }
+    private String statusBar(double current, double maximum) {
+        int filled = maximum <= 0.0 ? 0 : (int) Math.round(Math.max(0.0, Math.min(1.0, current / maximum)) * 10.0);
+        return "▰".repeat(filled) + "§8" + "▱".repeat(10 - filled);
     }
     private ClassId classFor(ServerPlayer player) { ClassId granted = adminPolicy.classFor(player, ClassId.NOVICE); return granted != ClassId.NOVICE ? granted : java.util.Optional.ofNullable(playerClasses.get(player.getUUID())).orElse(ClassId.NOVICE); }
     private String hudSnapshot(ServerPlayer player) {
