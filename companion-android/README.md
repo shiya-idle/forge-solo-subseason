@@ -4,10 +4,10 @@ An Android OS-level overlay for the Bedrock player HUD. It is separate from Mine
 
 ## Implemented in this branch
 
-- Persistent bottom-left FERN Status panel with live HP, mana and thirst values.
-- Right-side Skill Loadout panel with class, rank, upgrade points and class skills.
-- Skill touch actions and cooldown, mana and strength upgrade controls.
-- Independently closeable Skill Loadout panel with a SKILLS reopen chip.
+- Persistent bottom-left PLAYER / STATUS panel with live HP, mana and thirst values. The status overlay is transparent and non-touchable so Minecraft keyboard and gameplay touches pass through it.
+- Smaller, translucent right-side Skill Loadout panel with class, rank, upgrade points and class skills. Skills are the default tab; Upgrades and Menu are separate tabs.
+- Skill touch actions, separate cooldown/mana/strength upgrade controls, and a Menu tab with buttons for allowlisted mod command roots such as waypoints, quests, gacha, arcana, class, return, leaderboard, music and craftsman.
+- Independently closeable Skill Loadout panel with a SKILLS reopen chip; skill data is re-rendered from the latest snapshot when reopened.
 - In-game one-time pairing command: `/fern companion pair`.
 - HTTPS-only Android pairing and API requests.
 - Graphical HP, mana and thirst progress bars; enlarged touch targets for skill and upgrade controls.
