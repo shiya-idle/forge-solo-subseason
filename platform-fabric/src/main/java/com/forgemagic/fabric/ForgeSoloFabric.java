@@ -785,8 +785,28 @@ public final class ForgeSoloFabric implements ModInitializer {
                 if (!target.matches("[a-z_]{1,24}")) yield false;
                 yield upgrade(player, target, false) == 1;
             }
+            case "command" -> companionCommand(player, target);
             default -> false;
         };
+    }
+
+    /**
+     * Execute an allowlisted mod command as the paired player. Brigadier still applies
+     * the player's normal command permissions; arbitrary vanilla/admin command roots are rejected.
+     */
+    private boolean companionCommand(ServerPlayer player, String requested) {
+        if (player == null || requested == null || requested.length() > 160) return false;
+        String command = requested.trim();
+        if (command.startsWith("/")) command = command.substring(1);
+        if (!command.matches("[a-z][a-z0-9_]*(?: [A-Za-z0-9_.-]+)*")) return false;
+        String root = command.split(" ", 2)[0].toLowerCase(java.util.Locale.ROOT);
+        Set<String> allowedRoots = Set.of("fern", "music", "craftsman", "quests", "gacha",
+                "leaderboard", "arcana", "skills", "class", "quality", "waypoints",
+                "waypoint", "claims", "forge");
+        if (!allowedRoots.contains(root) || command.startsWith("fern companion")) return false;
+        MinecraftServer currentServer = player.level().getServer();
+        return currentServer != null
+                && currentServer.getCommands().performPrefixedCommand(player.createCommandSourceStack(), command) > 0;
     }
 
     private String hudSnapshot(ServerPlayer player) {
