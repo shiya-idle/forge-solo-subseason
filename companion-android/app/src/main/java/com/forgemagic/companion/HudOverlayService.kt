@@ -245,7 +245,7 @@ class HudOverlayService : Service() {
                 val prefs = getSharedPreferences("forge_companion", MODE_PRIVATE)
                 val base = prefs.getString("server_url", null)?.trimEnd('/') ?: return@execute
                 val token = SecureTokenStore.load(this) ?: return@execute
-                val connection = (URL("$base/action").openConnection() as HttpURLConnection).apply {
+                val connection = (URL("$base/action").openConnection() as HttpsURLConnection).apply {
                     requestMethod = "POST"
                     instanceFollowRedirects = false
                     connectTimeout = 3500
