@@ -57,8 +57,16 @@ final class CompanionHttpBridge implements AutoCloseable {
         String code = randomToken(6).substring(0, 8).toUpperCase(java.util.Locale.ROOT);
         long expiry = System.currentTimeMillis() + PAIR_TTL_MS;
         pairingCodes.entrySet().removeIf(entry -> entry.getValue().playerId().equals(player.getUUID()));
+        sessions.entrySet().removeIf(entry -> entry.getValue().playerId().equals(player.getUUID()));
+        lastActionAt.remove(player.getUUID());
         pairingCodes.put(code, new PairingCode(player.getUUID(), expiry));
         return code;
+    }
+
+    void revokePlayer(UUID playerId) {
+        pairingCodes.entrySet().removeIf(entry -> entry.getValue().playerId().equals(playerId));
+        sessions.entrySet().removeIf(entry -> entry.getValue().playerId().equals(playerId));
+        lastActionAt.remove(playerId);
     }
 
     private void handlePair(HttpExchange exchange) throws IOException {
