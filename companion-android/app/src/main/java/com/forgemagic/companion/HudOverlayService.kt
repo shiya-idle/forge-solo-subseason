@@ -16,6 +16,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import org.json.JSONObject
 import javax.net.ssl.HttpsURLConnection
@@ -37,6 +38,9 @@ class HudOverlayService : Service() {
     private lateinit var rankLine: TextView
     private lateinit var upgradeLine: TextView
     private lateinit var connectionLine: TextView
+    private lateinit var hpBar: ProgressBar
+    private lateinit var manaBar: ProgressBar
+    private lateinit var thirstBar: ProgressBar
     private lateinit var skillList: LinearLayout
     private var lastSkillsSignature = ""
 
@@ -69,7 +73,8 @@ class HudOverlayService : Service() {
     private fun panel(title: String): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(18, 14, 18, 14)
-        setBackgroundColor(Color.argb(238, 8, 19, 39))
+        setBackgroundColor(Color.argb(242, 8, 19, 39))
+        minimumWidth = dp(190)
         addView(TextView(this@HudOverlayService).apply {
             text = title
             setTextColor(Color.rgb(76, 205, 255))
@@ -77,6 +82,19 @@ class HudOverlayService : Service() {
             typeface = Typeface.DEFAULT_BOLD
         })
     }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun bar(parent: LinearLayout, color: Int): ProgressBar =
+        ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+            progressTintList = android.content.res.ColorStateList.valueOf(color)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(34, 52, 76))
+            parent.addView(this, LinearLayout.LayoutParams(dp(174), dp(7)).apply {
+                topMargin = dp(3)
+            })
+        }
 
     private fun line(parent: LinearLayout, value: String, color: Int = Color.WHITE): TextView =
         TextView(this).apply {
@@ -107,8 +125,11 @@ class HudOverlayService : Service() {
     private fun showStatusPanel() {
         val view = panel("FERN  /  STATUS")
         hpLine = line(view, "HP       -- / --", Color.rgb(255, 110, 125))
+        hpBar = bar(view, Color.rgb(255, 91, 112))
         manaLine = line(view, "MANA  -- / --", Color.rgb(92, 175, 255))
-        thirstLine = line(view, "THIRST  -- / --", Color.rgb(70, 215, 220))
+        manaBar = bar(view, Color.rgb(70, 155, 255))
+        thirstLine = line(view, "THIRST  -- / 100", Color.rgb(70, 215, 220))
+        thirstBar = bar(view, Color.rgb(50, 205, 210))
         connectionLine = line(view, "SERVER  DISCONNECTED", Color.LTGRAY)
         statusView = view
         windows.addView(view, params(Gravity.BOTTOM or Gravity.START))
@@ -213,6 +234,9 @@ class HudOverlayService : Service() {
         hpLine.text = "HP       ${hp.toInt()} / ${maxHp.toInt()}"
         manaLine.text = "MANA  ${mana.toInt()} / ${maxMana.toInt()}"
         thirstLine.text = "THIRST  ${thirst.toInt()} / 100"
+        hpBar.progress = if (maxHp > 0) ((hp / maxHp) * 100).toInt().coerceIn(0, 100) else 0
+        manaBar.progress = if (maxMana > 0) ((mana / maxMana) * 100).toInt().coerceIn(0, 100) else 0
+        thirstBar.progress = thirst.toInt().coerceIn(0, 100)
         classLine.text = "CLASS       ${data.optString("classId", "--").uppercase()}"
         rankLine.text = "RANK         ${data.optInt("rank", 0)}"
         upgradeLine.text = "POINTS      ${data.optInt("upgradePoints", 0)}"
