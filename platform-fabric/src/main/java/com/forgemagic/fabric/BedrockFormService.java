@@ -38,8 +38,10 @@ public final class BedrockFormService {
         labels.add("Upgrade CDR (+0.005)");
         labels.add("Upgrade Mana Usage (+0.007)");
         labels.add("Upgrade Strength (+0.03)");
+        labels.add("× Close panel");
         List<String> images = new java.util.ArrayList<>(skills.stream().map(skill -> ICON_ROOT + iconFor(skill.action())).toList());
         images.add(ICON_ROOT + "arcane.png"); images.add(ICON_ROOT + "nature.png"); images.add(ICON_ROOT + "impact.png");
+        images.add("");
         return showButtons(player, "✦ " + className + " SKILL DECK", content, labels, images, index -> {
             if (index >= 0 && index < skills.size()) onAction.accept("cast:" + skills.get(index).id());
             else if (index == skills.size()) onAction.accept("upgrade:cooldown");

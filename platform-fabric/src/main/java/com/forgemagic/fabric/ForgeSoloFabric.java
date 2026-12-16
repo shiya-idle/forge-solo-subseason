@@ -659,8 +659,26 @@ public final class ForgeSoloFabric implements ModInitializer {
         player.sendSystemMessage(clickable("§a[ + MANA USAGE ] §7(0.007)", "/skills upgrade mana", "1 point = 0.007 mana usage reduction"));
         player.sendSystemMessage(clickable("§c[ + STRENGTH ] §7(0.03)", "/skills upgrade strength", "1 point = 0.03 strength enhancement"));
     }
-    private int setManaHud(ServerPlayer player, boolean enabled) { settings.put(player.getUUID(), new PlayerSettings(enabled)); player.sendSystemMessage(Component.literal(enabled ? "§aMana indicator enabled." : "§7Mana indicator disabled.")); return 1; }
-    private void sendLegacyHud(ServerPlayer player) { player.sendSystemMessage(Component.literal("§c❤ " + healthText(player) + " §b✦ " + manaText(player) + " §3💧 " + thirst.bar(player.getUUID())), true); }
+    private int setManaHud(ServerPlayer player, boolean enabled) {
+        if (BedrockCompatibility.isBedrockPlayer(player.getUUID()) && !enabled) {
+            settings.put(player.getUUID(), new PlayerSettings(true));
+            player.sendSystemMessage(Component.literal("§cThe Fern Status panel is permanent on Bedrock and cannot be hidden."));
+            return 1;
+        }
+        settings.put(player.getUUID(), new PlayerSettings(enabled));
+        player.sendSystemMessage(Component.literal(enabled ? "§aMana indicator enabled." : "§7Mana indicator disabled."));
+        return 1;
+    }
+    private void sendLegacyHud(ServerPlayer player) {
+        if (BedrockCompatibility.isBedrockPlayer(player.getUUID())) {
+            String status = "§cHP §f" + healthText(player) + "\n"
+                    + "§9MANA §f" + manaText(player) + "\n"
+                    + "§bTHIRST §f" + thirst.bar(player.getUUID());
+            player.sendSystemMessage(Component.literal(status), true);
+            return;
+        }
+        player.sendSystemMessage(Component.literal("§c❤ " + healthText(player) + " §b✦ " + manaText(player) + " §3💧 " + thirst.bar(player.getUUID())), true);
+    }
     private ClassId classFor(ServerPlayer player) { ClassId granted = adminPolicy.classFor(player, ClassId.NOVICE); return granted != ClassId.NOVICE ? granted : java.util.Optional.ofNullable(playerClasses.get(player.getUUID())).orElse(ClassId.NOVICE); }
     private String hudSnapshot(ServerPlayer player) {
         ManaState state = skillRuntime.mana(player.getUUID());

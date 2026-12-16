@@ -30,14 +30,14 @@ manifest = {
         "description": "Bedrock visuals for Fern via Geyser/Floodgate. Target Bedrock 26.40–26.70; the manifest minimum is 26.40.",
         "uuid": pack_uuid,
         "pack_scope": "world",
-        "version": [1, 0, 1],
+        "version": [1, 0, 2],
         "min_engine_version": [26, 40, 0],
     },
     "modules": [{
         "description": "Fern Bedrock resource assets",
         "type": "resources",
         "uuid": module_uuid,
-        "version": [1, 0, 1],
+        "version": [1, 0, 2],
     }],
 }
 (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
