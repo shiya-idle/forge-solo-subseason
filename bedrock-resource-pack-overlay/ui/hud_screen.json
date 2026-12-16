@@ -82,11 +82,9 @@
       {
         "array_name": "controls",
         "operation": "insert_front",
-        "value": [
-          {
-            "fern_status_panel@hud.fern_status_panel": {}
-          }
-        ]
+        "value": {
+          "fern_status_panel@hud.fern_status_panel": {}
+        }
       }
     ]
   }
