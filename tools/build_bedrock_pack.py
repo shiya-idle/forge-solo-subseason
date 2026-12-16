@@ -27,23 +27,23 @@ manifest = {
     "format_version": 2,
     "header": {
         "name": "Forge Solo Visuals — Fern",
-        "description": "Bedrock visuals for Fern via Geyser/Floodgate. HUD values remain server-authoritative.",
+        "description": "Bedrock visuals for Fern via Geyser/Floodgate. Target Bedrock 26.40–26.70; the manifest minimum is 26.40.",
         "uuid": pack_uuid,
         "pack_scope": "world",
-        "version": [1, 0, 0],
-        "min_engine_version": [1, 21, 0],
+        "version": [1, 0, 1],
+        "min_engine_version": [26, 40, 0],
     },
     "modules": [{
         "description": "Fern Bedrock resource assets",
         "type": "resources",
         "uuid": module_uuid,
-        "version": [1, 0, 0],
+        "version": [1, 0, 1],
     }],
 }
 (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 (OUT / "README.md").write_text("""# Forge Solo Bedrock pack
 
-This resource pack is for Bedrock Edition players joining the Minecraft 26.3 Fabric server through Geyser/Floodgate. The manifest minimum is Bedrock 1.21.0; it is not a claim that every device or current client version has been runtime-tested.
+This resource pack targets Bedrock Edition 26.40–26.70, matching the Bedrock versions currently listed as supported by Geyser. The manifest declares a minimum engine version of 26.40. Bedrock pack manifests do not provide a maximum-version field, so 26.70 is a compatibility target, not a hard client-side cap. Verify the pack on actual client versions and device families before making it mandatory.
 
 ## Open the class skill deck
 
@@ -55,7 +55,7 @@ Every ability button includes its text label; Cumulus adds a pack icon when the 
 
 Class/skill form icons are Bedrock texture paths under `textures/ui/forge_solo/icons/`; the server presents them through Geyser's Cumulus forms API. The other panel/overlay textures are assets only and do not, by themselves, create a Bedrock HUD. The server-authoritative action-bar display and Geyser-translated particles are the live Bedrock visuals; Java client HUD mixins do not run on Bedrock.
 
-Build the `.mcpack` with `python3 tools/build_bedrock_pack.py`. Put `forge-solo-bedrock-26.3.mcpack` in Geyser's `packs` directory and restart/reload Geyser. Verify it on the actual target Bedrock version and device families before making the pack mandatory.
+Build the `.mcpack` with `python3 tools/build_bedrock_pack.py`. Put `forge-solo-bedrock-26.3.mcpack` in Geyser's `packs` directory and restart/reload Geyser. Verify it on the actual target Bedrock versions and device families before making the pack mandatory.
 """)
 
 textures = OUT / "textures/ui/forge_solo"
