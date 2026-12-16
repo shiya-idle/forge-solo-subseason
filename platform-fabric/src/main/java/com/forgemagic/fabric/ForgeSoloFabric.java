@@ -181,7 +181,8 @@ public final class ForgeSoloFabric implements ModInitializer {
                     .then(Commands.literal("spawn").executes(ctx -> { questBoard.spawnNpc(ctx.getSource().getPlayerOrException()); return 1; }));
             dispatcher.register(Commands.literal("fern").then(mobCommand).then(questNpcCommand));
             dispatcher.register(Commands.literal("fern").then(Commands.literal("companion")
-                    .then(Commands.literal("pair").executes(ctx -> issueCompanionPairing(ctx.getSource().getPlayerOrException())))));
+                    .then(Commands.literal("pair").executes(ctx -> issueCompanionPairing(ctx.getSource().getPlayerOrException())))
+                    .then(Commands.literal("revoke").executes(ctx -> revokeCompanionAccess(ctx.getSource().getPlayerOrException())))));
             var musicCommand = Commands.literal("music")
                     .executes(ctx -> music.list(ctx.getSource().getPlayerOrException()))
                     .then(Commands.literal("list").executes(ctx -> music.list(ctx.getSource().getPlayerOrException())))
@@ -707,6 +708,16 @@ public final class ForgeSoloFabric implements ModInitializer {
             companionBridge = null;
             LOGGER.error("Could not start the Forge Solo companion bridge.", error);
         }
+    }
+
+    private int revokeCompanionAccess(ServerPlayer player) {
+        if (companionBridge == null) {
+            player.sendSystemMessage(Component.literal("§cThe companion bridge is unavailable."));
+            return 0;
+        }
+        companionBridge.revokePlayer(player.getUUID());
+        player.sendSystemMessage(Component.literal("§aCompanion access revoked. Pair again to reconnect."));
+        return 1;
     }
 
     private int issueCompanionPairing(ServerPlayer player) {
