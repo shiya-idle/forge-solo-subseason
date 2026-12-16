@@ -95,8 +95,16 @@ public final class BedrockFormService {
 
             for (int index = 0; index < labels.size(); index++) {
                 final int selected = index;
-                Consumer<Object> callback = response -> player.level().getServer()
-                        .execute(() -> onSelect.accept(selected));
+                Consumer<Object> callback = response -> {
+                    var server = player.getServer();
+                    if (server != null) server.execute(() -> {
+                        if (selected == labels.size() - 1 && "× Close panel".equals(labels.get(selected))) {
+                            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§7Skill panel closed."));
+                            return;
+                        }
+                        onSelect.accept(selected);
+                    });
+                };
                 String imagePath = index < images.size() ? images.get(index) : "";
                 if (imageButtonMethod != null && pathType != null && imagePath != null && !imagePath.isBlank()) {
                     try {
@@ -114,7 +122,8 @@ public final class BedrockFormService {
             if (sendForm == null) return false;
             Object result = sendForm.invoke(floodgatePlayer, form);
             return !(result instanceof Boolean bool) || bool;
-        } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
+            ForgeSoloFabric.LOGGER.warn("Could not open Bedrock skill form for player {}", player.getUUID(), failure);
             return false;
         }
     }
