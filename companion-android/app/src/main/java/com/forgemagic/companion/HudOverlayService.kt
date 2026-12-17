@@ -323,7 +323,7 @@ class HudOverlayService : Service() {
             "PLAYER MENU" to "fern",
             "RETURN MENU" to "fern return",
             "LEADERBOARD" to "leaderboard",
-            "MUSIC MENU" to "music",
+            "MUSIC MENU" to "fern music",
             "CRAFTSMAN MENU" to "craftsman"
         )
         commands.forEach { (label, command) ->
