@@ -287,7 +287,7 @@ class HudOverlayService : Service() {
         }
         settingsView = button
         settingsParams = addPositionedWindow(button, "settings", dp(8), dp(8), 46).apply {
-            height = dp(46)
+            height = width
         }
         windows.addView(button, settingsParams)
         installDragHandle(button, button, "settings", settingsParams!!)
@@ -305,7 +305,7 @@ class HudOverlayService : Service() {
                 setOnClickListener { action() }
             }
             val p = addPositionedWindow(button, key, defaultX, dp(8), 46).apply {
-                height = dp(46)
+                height = width
             }
             windows.addView(button, p)
             installDragHandle(button, button, key, p)
