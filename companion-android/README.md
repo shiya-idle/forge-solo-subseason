@@ -1,22 +1,31 @@
 # Forge Solo Android Companion
 
-An Android OS-level overlay for the Bedrock player HUD. It is separate from Minecraft Bedrock's UI and is intended to remain visible while Minecraft is foregrounded.
+An Android OS-level overlay for Minecraft Bedrock. It is separate from Bedrock's UI and can remain visible while Minecraft is foregrounded.
 
 ## Implemented in this branch
 
-- Persistent bottom-left PLAYER / STATUS panel with live HP, mana and thirst values. The status overlay is transparent and non-touchable so Minecraft keyboard and gameplay touches pass through it.
-- Smaller, translucent right-side Skill Loadout panel with class, rank, upgrade points and class skills. Skills are the default tab; Upgrades and Menu are separate tabs.
-- Skill touch actions, separate cooldown/mana/strength upgrade controls, and a Menu tab with buttons for allowlisted mod command roots such as waypoints, quests, arcana, class, return, leaderboard, music and craftsman.
-- Independently closeable Skill Loadout panel with a SKILLS reopen chip; skill data is re-rendered from the latest snapshot when reopened.
+- Compact graphical HP, mana and thirst bars across the top of the screen. They contain no labels or numbers and remain touch-through during normal gameplay.
+- A compact three-button skill arc in the lower-right area. Each button casts one of the first three skills supplied by the server.
+- A Skill Loadout panel with class, rank, upgrade points, skills, upgrades and allowlisted server menu commands.
+- The Skill Loadout panel can be closed and reopened independently.
+- A Settings control opens layout-edit mode. In that mode, the status bars, Skill Loadout panel and quick-skill group can be repositioned. The three quick-skill buttons can also be moved and resized independently.
+- Layout positions and quick-skill sizes are stored locally on the device using normalized screen coordinates. Save exits edit mode; Reset restores the default layout.
 - In-game one-time pairing command: `/fern companion pair`.
 - HTTPS-only Android pairing and API requests.
-- Graphical HP, mana and thirst progress bars; enlarged touch targets for skill and upgrade controls.
-- The Android Disconnect control revokes the server token before clearing local credentials (use the in-game revoke command if the phone is offline).
 - Per-install token encrypted with an Android Keystore AES-GCM key.
+- The Android Disconnect control revokes the server token before clearing local credentials (use the in-game revoke command if the phone is offline).
 - Fabric bridge authenticates snapshot and action requests and dispatches gameplay access to the Minecraft server thread.
 - The Fabric bridge binds only to `127.0.0.1:8765`.
 
-This is an implementation in progress. CI builds and device-level testing are still required before treating it as a release. Android overlay scaling, vendor restrictions, touch behavior, reconnect behavior and real gameplay actions have not yet been validated on the target phone.
+## Input limitations
+
+The companion can receive touches only inside its own overlay controls. Touches outside those controls remain available to Bedrock, including camera/look swipes.
+
+Android overlays cannot universally disable or replace Minecraft Bedrock's native touch controls. If you want to avoid overlapping controls, you may need to change Bedrock's touch-control settings manually on the device.
+
+The current server API supports skill casts, upgrades and an allowlisted set of mod commands. A native-feeling movement joystick, crouch/sprint input and basic attack/break action are not implemented yet. The quick-skill arc is functional, but this branch should not be treated as a complete replacement for Bedrock's native controls.
+
+Device-level testing is still required. Android overlay scaling, vendor restrictions, touch behavior, reconnect behavior and real gameplay actions have not yet been validated on the target phone.
 
 ## Secure network setup
 
@@ -37,11 +46,11 @@ Use your own hostname; the example is not a configured endpoint. The Android pho
 1. Start the Minecraft server with this Fabric mod installed.
 2. In game, run `/fern companion pair`.
 3. Enter the server's HTTPS base URL and the displayed one-time code in the Android app.
-4. The code expires after 90 seconds and can be used once. A new pairing replaces the previous companion session for that player.
+4. The code expires after 5 minutes and can be used once. A new pairing replaces the previous companion session for that player.
 5. The bridge returns a random bearer token. The app encrypts it using Android Keystore.
 6. The app polls `GET /snapshot` and sends typed actions to `POST /action`.
 
-The current bridge keeps pairing codes and bearer tokens in memory. Tokens expire after 12 hours and are invalidated when the server stops or restarts; pair again after a restart. Use `/fern companion revoke` in game to revoke the current companion session immediately. Pairing attempts and action requests are rate limited. Gameplay actions are restricted to `cast` and `upgrade`; the Fabric server remains authoritative for class access, mana, cooldowns and upgrade points.
+The current bridge keeps pairing codes and bearer tokens in memory. Tokens expire after 12 hours and are invalidated when the server stops or restarts; pair again after a restart. Use `/fern companion revoke` in game to revoke the current companion session immediately. Pairing attempts and action requests are rate limited. Gameplay actions are restricted to skill casts, upgrades and allowlisted commands; the Fabric server remains authoritative for class access, mana, cooldowns and upgrade points.
 
 Never embed a permanent shared secret in the APK. Do not expose the loopback HTTP listener directly.
 
@@ -62,5 +71,6 @@ Use JDK 17, Android SDK platform 36 and Android build-tools 36.0.0. The GitHub A
 3. In Minecraft, run `/fern companion pair` and enter the one-time code in the app.
 4. Grant **Display over other apps** permission.
 5. Start the HUD overlay and switch to Minecraft Bedrock.
+6. Tap Settings to enter layout-edit mode. Drag the Skill Loadout header or the visible edit handles; drag individual skill buttons to customize the arc. Use +/− to resize the selected element, Save to finish, or Reset to restore defaults.
 
-Android may restrict overlays on some screens or by device-vendor policy. The HUD is an Android OS-level overlay, not a native Bedrock screen. The Status panel is designed to stay visible; the Skill Loadout panel can be closed and reopened independently.
+Android may restrict overlays on some screens or by device-vendor policy. The HUD is an Android OS-level overlay, not a native Bedrock screen. The Status bars are visible during normal play; the Skill Loadout panel can be closed and reopened independently.
