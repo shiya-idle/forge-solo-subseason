@@ -47,7 +47,7 @@ Target Bedrock 26.40–26.70 with Geyser/Floodgate on Minecraft Java 26.3.
 
 ## Permanent status HUD
 
-A Bedrock JSON UI override inserts a FERN / STATUS panel into the HUD root at the lower-left. The server refreshes HP, MANA, and THIRST values and proportional text bars every half second. The status panel is permanent for Floodgate players; `/skills mana false` cannot hide it. Java players retain their existing HUD toggle.
+A Bedrock JSON UI override inserts a permanent PLAYER / STATUS panel into the HUD root at the lower-left. It displays class, rank, HP, MP, and TH with proportional text bars; the server refreshes it every half second. The status panel is permanent for Floodgate players; `/skills mana false` cannot hide it. Java players retain their existing HUD toggle.
 
 ## Skill panel
 
