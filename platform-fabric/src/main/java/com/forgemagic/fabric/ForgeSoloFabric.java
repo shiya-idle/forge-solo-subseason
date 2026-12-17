@@ -724,7 +724,7 @@ public final class ForgeSoloFabric implements ModInitializer {
             return 0;
         }
         companionBridge.revokePlayer(player.getUUID());
-        player.sendSystemMessage(Component.literal("§aCompanion access revoked. Pair again to reconnect."));
+        player.sendSystemMessage(Component.literal("§aCompanion sessions revoked. Sign in again in the companion app to reconnect."));
         return 1;
     }
 
