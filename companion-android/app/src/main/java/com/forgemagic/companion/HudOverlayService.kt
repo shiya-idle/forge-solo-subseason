@@ -1022,6 +1022,7 @@ class HudOverlayService : Service() {
     }
 
     private fun sendAction(action: String, target: String) {
+        if (network.isShutdown) return
         network.execute {
             try {
                 val prefs = getSharedPreferences("forge_companion", MODE_PRIVATE)
