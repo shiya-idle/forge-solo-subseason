@@ -24,6 +24,7 @@ final class CompanionAccountStore implements AutoCloseable {
 
     CompanionAccountStore(java.nio.file.Path databaseFile) throws SQLException, java.io.IOException {
         java.nio.file.Files.createDirectories(databaseFile.toAbsolutePath().getParent());
+        restrictPermissions(databaseFile.toAbsolutePath().getParent(), "rwx------");
         Class.forName("org.sqlite.JDBC");
         this.jdbcUrl = "jdbc:sqlite:" + databaseFile.toAbsolutePath();
         try (Connection c = connect(); var s = c.createStatement()) {
@@ -33,7 +34,15 @@ final class CompanionAccountStore implements AutoCloseable {
             s.execute("CREATE TABLE IF NOT EXISTS sessions (token_hash BLOB PRIMARY KEY, player_uuid TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL, FOREIGN KEY(player_uuid) REFERENCES accounts(player_uuid) ON DELETE CASCADE)");
             s.execute("CREATE INDEX IF NOT EXISTS sessions_player_idx ON sessions(player_uuid)");
         }
+        restrictPermissions(databaseFile.toAbsolutePath(), "rw-------");
     }
+
+    private void restrictPermissions(java.nio.file.Path path, String mode) {
+        try {
+            java.nio.file.Files.setPosixFilePermissions(path, java.nio.file.attribute.PosixFilePermissions.fromString(mode));
+        } catch (UnsupportedOperationException | IOException ignored) {
+            // Non-POSIX filesystems retain their platform defaults.
+        }
 
     synchronized String register(String email, char[] password, UUID playerId) throws Exception {
         String normalized = normalizeEmail(email);
