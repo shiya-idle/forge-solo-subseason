@@ -121,7 +121,16 @@ public final class BedrockFormService {
             invokeFluent(builder, "content", String.class, content);
 
             Method buttonMethod = findMethod(builder.getClass(), "button", String.class, Consumer.class);
-            if (buttonMethod == null) return false;
+            if (buttonMethod == null) {
+                String available = java.util.Arrays.stream(builder.getClass().getMethods())
+                        .filter(method -> method.getName().equals("button"))
+                        .map(Method::toGenericString)
+                        .collect(Collectors.joining(" | "));
+                ForgeSoloFabric.LOGGER.warn(
+                        "Bedrock form unavailable: no compatible Cumulus button callback on {}. Available button methods: {}",
+                        builder.getClass().getName(), available.isBlank() ? "<none>" : available);
+                return false;
+            }
 
             Method imageButtonMethod = null;
             Object pathType = null;
