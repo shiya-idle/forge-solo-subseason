@@ -36,6 +36,7 @@ final class CompanionHttpBridge implements AutoCloseable {
     private final HttpServer http;
     private final ExecutorService workers = Executors.newFixedThreadPool(2);
     private final SecureRandom random = new SecureRandom();
+    private static final String PAIR_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private final Map<String, PairingCode> pairingCodes = new ConcurrentHashMap<>();
     private final Map<String, Session> sessions = new ConcurrentHashMap<>();
     private final Map<UUID, Long> lastActionAt = new ConcurrentHashMap<>();
@@ -55,7 +56,7 @@ final class CompanionHttpBridge implements AutoCloseable {
     }
 
     String issuePairingCode(ServerPlayer player) {
-        String code = randomToken(6).substring(0, 8).toUpperCase(java.util.Locale.ROOT);
+        String code = randomPairingCode();
         long expiry = System.currentTimeMillis() + PAIR_TTL_MS;
         long now = System.currentTimeMillis();
         pairingCodes.entrySet().removeIf(entry -> entry.getValue().expiresAt() < now
@@ -83,7 +84,7 @@ final class CompanionHttpBridge implements AutoCloseable {
             reply(exchange, 400, error("invalid_request")); return;
         }
         String code = body.get("code").getAsString().trim().toUpperCase(java.util.Locale.ROOT);
-        if (!code.matches("[A-Z0-9_-]{8}")) { reply(exchange, 400, error("invalid_request")); return; }
+        if (!code.matches("[A-HJ-NP-Z2-9]{8}")) { reply(exchange, 400, error("invalid_request")); return; }
         PairingCode pending = pairingCodes.remove(code);
         if (pending == null || pending.expiresAt() < System.currentTimeMillis()) {
             reply(exchange, 401, error("invalid_or_expired_pairing_code")); return;
@@ -199,6 +200,14 @@ final class CompanionHttpBridge implements AutoCloseable {
             catch (Throwable error) { result.completeExceptionally(error); }
         });
         return result.get(3, TimeUnit.SECONDS);
+    }
+
+    private String randomPairingCode() {
+        StringBuilder code = new StringBuilder(8);
+        for (int i = 0; i < 8; i++) {
+            code.append(PAIR_CODE_ALPHABET.charAt(random.nextInt(PAIR_CODE_ALPHABET.length())));
+        }
+        return code.toString();
     }
 
     private String randomToken(int bytes) {
