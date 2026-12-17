@@ -52,7 +52,7 @@ class MainActivity : Activity() {
         }
         root.addView(pairingCode, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         status = TextView(this).apply {
-            text = "Pairing codes expire after 90 seconds and can only be used once."
+            text = "Pairing codes expire after 5 minutes and can only be used once."
             textSize = 13f
             setPadding(0, 12, 0, 12)
         }
