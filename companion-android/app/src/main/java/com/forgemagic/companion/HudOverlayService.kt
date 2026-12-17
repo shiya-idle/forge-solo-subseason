@@ -399,9 +399,10 @@ class HudOverlayService : Service() {
         } ?: return
         val old = target.layoutParams as? WindowManager.LayoutParams ?: return
         val current = if (old.width > 0) (old.width / resources.displayMetrics.density).toInt() else 190
-        val nextWidth = (current + deltaDp).coerceIn(if (selectedLayoutKey == "settings") 36 else 120, if (selectedLayoutKey == "settings") 72 else 360)
+        val isTopIcon = selectedLayoutKey in setOf("settings", "upgrade", "menu")
+        val nextWidth = (current + deltaDp).coerceIn(if (isTopIcon) 36 else 120, if (isTopIcon) 72 else 360)
         old.width = dp(nextWidth)
-        if (selectedLayoutKey == "settings") old.height = dp(nextWidth)
+        if (isTopIcon) old.height = dp(nextWidth)
         windows.updateViewLayout(target, old)
         saveLayout(selectedLayoutKey, old, target)
     }
@@ -412,7 +413,7 @@ class HudOverlayService : Service() {
             val p = view.layoutParams as WindowManager.LayoutParams
             p.width = dp(190)
             p.x = (resources.displayMetrics.widthPixels - dp(206)).coerceAtLeast(dp(8))
-            p.y = dp(8)
+            p.y = dp(60)
             windows.updateViewLayout(view, p)
             saveLayout("skills", p, view)
         }
