@@ -404,7 +404,12 @@ class HudOverlayService : Service() {
         val old = target.layoutParams as? WindowManager.LayoutParams ?: return
         val current = if (old.width > 0) (old.width / resources.displayMetrics.density).toInt() else 190
         val isTopIcon = selectedLayoutKey in setOf("settings", "upgrade", "menu")
-        val nextWidth = (current + deltaDp).coerceIn(if (isTopIcon) 36 else 120, if (isTopIcon) 72 else 360)
+        val limits = when {
+            isTopIcon -> 36 to 72
+            selectedLayoutKey == "reopen" -> 72 to 140
+            else -> 120 to 360
+        }
+        val nextWidth = (current + deltaDp).coerceIn(limits.first, limits.second)
         old.width = dp(nextWidth)
         if (isTopIcon) old.height = dp(nextWidth)
         windows.updateViewLayout(target, old)
