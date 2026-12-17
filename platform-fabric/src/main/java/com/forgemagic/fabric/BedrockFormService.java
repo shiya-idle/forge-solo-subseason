@@ -109,7 +109,11 @@ public final class BedrockFormService {
             Object api = apiClass.getMethod("getInstance").invoke(null);
             Object floodgatePlayer = apiClass.getMethod("getPlayer", java.util.UUID.class)
                     .invoke(api, player.getUUID());
-            if (floodgatePlayer == null) return false;
+            if (floodgatePlayer == null) {
+                ForgeSoloFabric.LOGGER.warn("Bedrock form unavailable: FloodgateApi.getPlayer returned null for {} ({})",
+                        player.getGameProfile().getName(), player.getUUID());
+                return false;
+            }
 
             Class<?> simpleFormClass = Class.forName("org.geysermc.cumulus.form.SimpleForm");
             Object builder = simpleFormClass.getMethod("builder").invoke(null);
@@ -155,9 +159,20 @@ public final class BedrockFormService {
 
             Object form = builder.getClass().getMethod("build").invoke(builder);
             Method sendForm = findCompatibleSingleArgumentMethod(floodgatePlayer.getClass(), "sendForm", form);
-            if (sendForm == null) return false;
+            if (sendForm == null) {
+                ForgeSoloFabric.LOGGER.warn("Bedrock form unavailable: no compatible sendForm method on {} for form {}",
+                        floodgatePlayer.getClass().getName(), form.getClass().getName());
+                return false;
+            }
             Object result = sendForm.invoke(floodgatePlayer, form);
-            return !(result instanceof Boolean bool) || bool;
+            if (result instanceof Boolean accepted && !accepted) {
+                ForgeSoloFabric.LOGGER.warn("Floodgate rejected Bedrock form {} for player {} ({})",
+                        title, player.getGameProfile().getName(), player.getUUID());
+                return false;
+            }
+            ForgeSoloFabric.LOGGER.info("Sent Bedrock form '{}' to {} ({})",
+                    title, player.getGameProfile().getName(), player.getUUID());
+            return true;
         } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
             ForgeSoloFabric.LOGGER.warn("Could not open Bedrock skill form for player {}", player.getUUID(), failure);
             return false;
