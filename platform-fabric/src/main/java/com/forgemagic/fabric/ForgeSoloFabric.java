@@ -675,6 +675,7 @@ public final class ForgeSoloFabric implements ModInitializer {
     private void panelAction(ServerPlayer player, String action) {
         if (action.startsWith("cast:")) {
             cast(player, action.substring(5));
+            showPanel(player);
         } else if (action.startsWith("upgrade:")) {
             upgrade(player, action.substring(8), false);
             showUpgradePanel(player);
