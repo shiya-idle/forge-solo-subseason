@@ -22,6 +22,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -147,6 +148,11 @@ public final class ForgeSoloFabric implements ModInitializer {
         UseItemCallback.EVENT.register((player, level, hand) -> {
             if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
             lifecycle.markActivity(serverPlayer);
+            if (hand == InteractionHand.MAIN_HAND
+                    && ClassWeaponService.isMatching(serverPlayer.getMainHandItem(), classFor(serverPlayer))) {
+                showPanel(serverPlayer);
+                return InteractionResult.SUCCESS;
+            }
             if (craftsman.use(serverPlayer, serverPlayer.getItemInHand(hand))) return InteractionResult.SUCCESS;
             if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
             if (thirst.drinkWaterBottle(serverPlayer)) return InteractionResult.SUCCESS;
@@ -164,6 +170,13 @@ public final class ForgeSoloFabric implements ModInitializer {
                 return showPlayerMenu(serverPlayer) > 0 ? InteractionResult.SUCCESS : InteractionResult.FAIL;
             }
             return InteractionResult.PASS;
+        });
+        UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
+            if (!(player instanceof ServerPlayer serverPlayer) || hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+            if (!ClassWeaponService.isMatching(serverPlayer.getMainHandItem(), classFor(serverPlayer))) return InteractionResult.PASS;
+            lifecycle.markActivity(serverPlayer);
+            showPanel(serverPlayer);
+            return InteractionResult.SUCCESS;
         });
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             dispatcher.register(Commands.literal("fern")
@@ -243,7 +256,8 @@ public final class ForgeSoloFabric implements ModInitializer {
             dispatcher.register(Commands.literal("class")
                     .executes(ctx -> showClassStatus(ctx.getSource().getPlayerOrException()))
                     .then(Commands.literal("choose").then(Commands.argument("class", StringArgumentType.word())
-                            .executes(ctx -> chooseClass(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "class"))))));
+                            .executes(ctx -> chooseClass(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "class")))))
+                    .then(Commands.literal("weapon").executes(ctx -> ClassWeaponService.grant(ctx.getSource().getPlayerOrException(), classFor(ctx.getSource().getPlayerOrException())) ? 1 : 0)));
             dispatcher.register(Commands.literal("quality")
                     .then(Commands.literal("list").executes(ctx -> listQuality(ctx.getSource().getPlayerOrException())))
                     .then(Commands.argument("preset", StringArgumentType.word())
@@ -657,7 +671,7 @@ public final class ForgeSoloFabric implements ModInitializer {
         return player.level().dimension().identifier().toString().equals("minecraft:overworld");
     }
     private int showClassStatus(ServerPlayer player) { ClassId clazz = classFor(player); if (clazz != ClassId.NOVICE) { player.sendSystemMessage(Component.literal("§aYour class is §f" + clazz.name() + "§a.")); return 1; } long remain = playerClasses.remainingTicks(player.getUUID()); player.sendSystemMessage(Component.literal("§eClass selection unlocks after three connected Minecraft days. Remaining: §f" + remain + " ticks§e.")); return 1; }
-    private int chooseClass(ServerPlayer player, String value) { ClassId chosen; try { chosen = ClassId.valueOf(value.toUpperCase(java.util.Locale.ROOT)); } catch (IllegalArgumentException error) { player.sendSystemMessage(Component.literal("§cUnknown class. Choose HEALER, MINER, MARKSMAN, LUMBER, or CRAFTSMAN.")); return 0; } if (!playerClasses.choose(player, chosen)) { player.sendSystemMessage(Component.literal("§cYou cannot choose that class yet, or you already have a permanent class.")); return 0; } player.sendSystemMessage(Component.literal("§aClass selected: §f" + chosen.name() + "§a. Your three mythic skills are now unlocked.")); showPanel(player); return 1; }
+    private int chooseClass(ServerPlayer player, String value) { ClassId chosen; try { chosen = ClassId.valueOf(value.toUpperCase(java.util.Locale.ROOT)); } catch (IllegalArgumentException error) { player.sendSystemMessage(Component.literal("§cUnknown class. Choose HEALER, MINER, MARKSMAN, LUMBER, or CRAFTSMAN.")); return 0; } if (!playerClasses.choose(player, chosen)) { player.sendSystemMessage(Component.literal("§cYou cannot choose that class yet, or you already have a permanent class.")); return 0; } player.sendSystemMessage(Component.literal("§aClass selected: §f" + chosen.name() + "§a. Your three mythic skills are now unlocked.")); ClassWeaponService.grant(player, chosen); showPanel(player); return 1; }
     private int bind(ServerPlayer player, int slot, String skillId) { if (ContentCatalog.routeSkills(classFor(player)).stream().noneMatch(skill -> skill.id().equals(skillId))) { player.sendSystemMessage(Component.literal("§cUnknown skill id.")); return 0; } bindings.computeIfAbsent(player.getUUID(), ignored -> new ConcurrentHashMap<>()).put(slot, skillId); player.sendSystemMessage(Component.literal("§aBound §f" + skillId + " §ato slot §f" + slot + "§a.")); return 1; }
     private int unbind(ServerPlayer player, int slot) { Map<Integer, String> playerBindings = bindings.get(player.getUUID()); if (playerBindings != null) playerBindings.remove(slot); player.sendSystemMessage(Component.literal("§7Cleared skill slot §f" + slot + "§7.")); return 1; }
     private int cast(ServerPlayer player, String skillId) { ClassId clazz = classFor(player); var routeSkills = ContentCatalog.routeSkills(clazz); SkillDefinition skill = routeSkills.stream().filter(candidate -> candidate.id().equals(skillId)).findFirst().orElse(null); if (skill == null) { player.sendSystemMessage(Component.literal("§cThat skill is not available for your class.")); return 0; } skillRuntime.setCooldownReduction(player.getUUID(), progression.cooldownReduction(player.getUUID())); skillRuntime.setManaUsageReduction(player.getUUID(), progression.manaUsageReduction(player.getUUID())); return effects.cast(player, skill, adminPolicy.playerLevel(player), adminPolicy.skillLevel(player)) ? 1 : 0; }
