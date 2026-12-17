@@ -41,6 +41,7 @@ class HudOverlayService : Service() {
     private var joystickActive = false
     private var joystickStrafe = 0.0
     private var joystickForward = 0.0
+    private var joystickSprintActive = false
     private var joystickHeartbeat: Runnable? = null
     private var reopenView: View? = null
     private var settingsView: View? = null
@@ -340,7 +341,7 @@ class HudOverlayService : Service() {
             "crouch", "SNEAK", dp(80), (bottom - dp(250)).coerceAtLeast(dp(8)),
             52, Color.rgb(145, 190, 220)
         )
-        installHoldControl(crouch, "crouch", gameplayParams.getValue("crouch"), "crouch")
+        installDoubleTapToggle(crouch, "crouch", gameplayParams.getValue("crouch"), "crouch")
 
         val attack = addGameplayButton(
             "attack", "ATK", (screenWidth - dp(184)).coerceAtLeast(0),
@@ -365,6 +366,11 @@ class HudOverlayService : Service() {
         val scale = if (length > 1f) 1f / length else 1f
         joystickStrafe = (dx * scale).toDouble()
         joystickForward = (-dy * scale).toDouble()
+        val shouldSprint = joystickForward >= 0.86 && kotlin.math.abs(joystickStrafe) <= 0.48
+        if (shouldSprint != joystickSprintActive) {
+            joystickSprintActive = shouldSprint
+            sendAction("sprint", if (shouldSprint) "1" else "0")
+        }
     }
 
     private fun sendJoystickInput() {
@@ -382,6 +388,7 @@ class HudOverlayService : Service() {
                     return
                 }
                 sendJoystickInput()
+                if (joystickSprintActive) sendAction("sprint", "1")
                 main.postDelayed(this, 220)
             }
         }
@@ -394,6 +401,8 @@ class HudOverlayService : Service() {
         joystickHeartbeat = null
         joystickStrafe = 0.0
         joystickForward = 0.0
+        if (joystickSprintActive) sendAction("sprint", "0")
+        joystickSprintActive = false
         sendAction("move", "0,0")
     }
 
@@ -420,6 +429,28 @@ class HudOverlayService : Service() {
                 active = false
                 main.removeCallbacks(heartbeat)
                 sendAction(action, "0")
+            }
+        )
+    }
+
+    private fun installDoubleTapToggle(
+        view: View, key: String, params: WindowManager.LayoutParams, action: String
+    ) {
+        var lastTapAt = 0L
+        var enabled = false
+        installGameplayTouch(
+            view, key, params,
+            onDown = {},
+            onMove = {},
+            onUp = {
+                val now = android.os.SystemClock.uptimeMillis()
+                if (lastTapAt != 0L && now - lastTapAt <= 330L) {
+                    enabled = !enabled
+                    sendAction(action, if (enabled) "1" else "0")
+                    lastTapAt = 0L
+                } else {
+                    lastTapAt = now
+                }
             }
         )
     }
