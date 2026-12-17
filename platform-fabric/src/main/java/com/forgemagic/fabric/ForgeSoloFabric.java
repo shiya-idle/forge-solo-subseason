@@ -727,7 +727,7 @@ public final class ForgeSoloFabric implements ModInitializer {
         }
         String code = companionBridge.issuePairingCode(player);
         player.sendSystemMessage(Component.literal("§bForge Solo companion pairing code: §f" + code
-                + " §7(90 seconds, one use). Enter it in the companion app. Keep it private."));
+                + " §7(5 minutes, one use). Enter it in the companion app. Keep it private."));
         return 1;
     }
 
