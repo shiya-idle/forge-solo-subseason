@@ -38,6 +38,7 @@ class HudOverlayService : Service() {
     private val quickSkillButtons = mutableMapOf<String, TextView>()
     private val gameplayControls = mutableMapOf<String, View>()
     private val gameplayParams = mutableMapOf<String, WindowManager.LayoutParams>()
+    private val gameplayHeartbeats = mutableListOf<Runnable>()
     private var joystickActive = false
     private var joystickStrafe = 0.0
     private var joystickForward = 0.0
@@ -331,6 +332,8 @@ class HudOverlayService : Service() {
             onUp = { stopJoystickInput() }
         )
 
+        joystick.contentDescription = "Move. Push forward to sprint."
+
         val sprint = addGameplayButton(
             "sprint", "RUN", dp(18), (bottom - dp(250)).coerceAtLeast(dp(8)),
             52, Color.rgb(255, 190, 72)
@@ -341,6 +344,7 @@ class HudOverlayService : Service() {
             "crouch", "SNEAK", dp(80), (bottom - dp(250)).coerceAtLeast(dp(8)),
             52, Color.rgb(145, 190, 220)
         )
+        crouch.contentDescription = "Double-tap to toggle crouch"
         installDoubleTapToggle(crouch, "crouch", gameplayParams.getValue("crouch"), "crouch")
 
         val attack = addGameplayButton(
@@ -417,6 +421,7 @@ class HudOverlayService : Service() {
                 main.postDelayed(this, 240)
             }
         }
+        gameplayHeartbeats += heartbeat
         installGameplayTouch(
             view, key, params,
             onDown = {
@@ -445,6 +450,7 @@ class HudOverlayService : Service() {
                 main.postDelayed(this, 240)
             }
         }
+        gameplayHeartbeats += heartbeat
         installGameplayTouch(
             view, key, params,
             onDown = {},
@@ -672,6 +678,8 @@ class HudOverlayService : Service() {
         gameplayControls.values.forEach { view -> runCatching { windows.removeView(view) } }
         gameplayControls.clear()
         gameplayParams.clear()
+        gameplayHeartbeats.forEach { main.removeCallbacks(it) }
+        gameplayHeartbeats.clear()
         stopJoystickInput()
         skillsView?.let { view ->
             val p = view.layoutParams as WindowManager.LayoutParams
