@@ -41,6 +41,7 @@ class HudOverlayService : Service() {
     private val quickSkillButtons = mutableMapOf<String, TextView>()
     private var reopenView: View? = null
     private var settingsView: View? = null
+    private var settingsParams: WindowManager.LayoutParams? = null
     private var layoutToolbar: View? = null
     private var layoutEditMode = false
     private var selectedLayoutKey = "skills"
@@ -337,12 +338,11 @@ class HudOverlayService : Service() {
             setOnClickListener { toggleLayoutEditor() }
         }
         settingsView = button
-        windows.addView(button, params(Gravity.TOP or Gravity.LEFT).apply {
-            x = dp(8)
-            y = dp(8)
-            width = dp(46)
+        settingsParams = addPositionedWindow(button, "settings", dp(8), dp(8), 46).apply {
             height = dp(46)
-        })
+        }
+        windows.addView(button, settingsParams)
+        installDragHandle(button, button, "settings", settingsParams!!)
     }
 
     private fun toggleLayoutEditor() {
@@ -408,11 +408,14 @@ class HudOverlayService : Service() {
             "reopen" -> reopenView
             "status" -> statusView
             "quickskills" -> quickSkillsView
+            "settings" -> settingsView
             else -> null
         } ?: return
         val old = target.layoutParams as? WindowManager.LayoutParams ?: return
         val current = if (old.width > 0) (old.width / resources.displayMetrics.density).toInt() else 190
-        old.width = dp((current + deltaDp).coerceIn(120, 360))
+        val nextWidth = (current + deltaDp).coerceIn(if (selectedLayoutKey == "settings") 36 else 120, if (selectedLayoutKey == "settings") 72 else 360)
+        old.width = dp(nextWidth)
+        if (selectedLayoutKey == "settings") old.height = dp(nextWidth)
         windows.updateViewLayout(target, old)
         saveLayout(selectedLayoutKey, old, target)
     }
@@ -450,6 +453,15 @@ class HudOverlayService : Service() {
             p.y = (resources.displayMetrics.heightPixels - dp(150)).coerceAtLeast(0)
             windows.updateViewLayout(view, p)
             saveLayout("quickskills", p, view)
+        }
+        settingsView?.let { view ->
+            val p = settingsParams ?: return@let
+            p.width = dp(46)
+            p.height = dp(46)
+            p.x = dp(8)
+            p.y = dp(8)
+            windows.updateViewLayout(view, p)
+            saveLayout("settings", p, view)
         }
         quickSkillsSignature = ""
         latestSnapshot?.let { renderQuickSkills(it) }
