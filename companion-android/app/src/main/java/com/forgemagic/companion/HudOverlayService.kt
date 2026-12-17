@@ -18,6 +18,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
+import android.widget.FrameLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
@@ -34,6 +35,8 @@ class HudOverlayService : Service() {
     private var statusView: View? = null
     private var statusParams: WindowManager.LayoutParams? = null
     private var skillsView: View? = null
+    private var quickSkillsView: FrameLayout? = null
+    private var quickSkillsSignature = ""
     private var reopenView: View? = null
     private var settingsView: View? = null
     private var layoutToolbar: View? = null
@@ -62,6 +65,7 @@ class HudOverlayService : Service() {
         layoutStore = HudLayoutStore(this)
         showStatusPanel()
         showSkillsPanel()
+        showQuickSkills()
         showSettingsButton()
     }
 
@@ -203,6 +207,69 @@ class HudOverlayService : Service() {
         view.animate().alpha(1f).setDuration(180).start()
     }
 
+    private fun showQuickSkills() {
+        if (quickSkillsView != null) return
+        val frame = FrameLayout(this)
+        quickSkillsView = frame
+        val defaultX = (resources.displayMetrics.widthPixels - dp(210)).coerceAtLeast(0)
+        val defaultY = (resources.displayMetrics.heightPixels - dp(150)).coerceAtLeast(0)
+        val p = addPositionedWindow(frame, "quickskills", defaultX, defaultY, 200)
+        p.height = dp(126)
+        windows.addView(frame, p)
+        val drag = TextView(this).apply {
+            text = "⋮"
+            gravity = Gravity.CENTER
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            background = roundedBackground(Color.argb(190, 18, 24, 34), Color.rgb(95, 115, 135))
+        }
+        frame.addView(drag, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.TOP or Gravity.RIGHT))
+        installDragHandle(drag, frame, "quickskills", p)
+    }
+
+    private fun renderQuickSkills(data: JSONObject) {
+        val frame = quickSkillsView ?: return
+        val skills = data.optJSONArray("skills") ?: return
+        val signature = skills.toString()
+        if (signature == quickSkillsSignature) return
+        quickSkillsSignature = signature
+        frame.removeViews(1, (frame.childCount - 1).coerceAtLeast(0))
+        val positions = listOf(
+            dp(4) to dp(56),
+            dp(70) to dp(8),
+            dp(136) to dp(56)
+        )
+        for (i in 0 until minOf(3, skills.length())) {
+            val skill = skills.optJSONObject(i) ?: continue
+            val skillId = skill.optString("id")
+            val label = (i + 1).toString()
+            val button = TextView(this).apply {
+                text = label
+                gravity = Gravity.CENTER
+                textSize = 18f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.argb(225, 28, 37, 51))
+                    setStroke(dp(2), when (i) {
+                        0 -> Color.rgb(77, 167, 255)
+                        1 -> Color.rgb(163, 115, 255)
+                        else -> Color.rgb(66, 205, 171)
+                    })
+                }
+                contentDescription = skill.optString("name", "Skill ${i + 1}")
+                setOnClickListener { sendAction("cast", skillId) }
+            }
+            val (x, y) = positions[i]
+            frame.addView(button, FrameLayout.LayoutParams(dp(58), dp(58)).apply {
+                leftMargin = x
+                topMargin = y
+            })
+        }
+        frame.visibility = if (skills.length() > 0) View.VISIBLE else View.GONE
+    }
+
     private fun showSettingsButton() {
         if (settingsView != null) return
         val button = TextView(this).apply {
@@ -272,6 +339,7 @@ class HudOverlayService : Service() {
             "skills" -> skillsView
             "reopen" -> reopenView
             "status" -> statusView
+            "quickskills" -> quickSkillsView
             else -> null
         } ?: return
         val old = target.layoutParams as? WindowManager.LayoutParams ?: return
@@ -305,6 +373,14 @@ class HudOverlayService : Service() {
             p.y = dp(5)
             windows.updateViewLayout(view, p)
             saveLayout("status", p, view)
+        }
+        quickSkillsView?.let { view ->
+            val p = view.layoutParams as WindowManager.LayoutParams
+            p.width = dp(200)
+            p.x = (resources.displayMetrics.widthPixels - dp(210)).coerceAtLeast(0)
+            p.y = (resources.displayMetrics.heightPixels - dp(150)).coerceAtLeast(0)
+            windows.updateViewLayout(view, p)
+            saveLayout("quickskills", p, view)
         }
         selectedLayoutKey = "skills"
     }
@@ -642,6 +718,7 @@ class HudOverlayService : Service() {
         upgradeLine.text = "UPGRADE POINTS  ${data.optInt("upgradePoints", 0)}"
         connectionLine.text = "SERVER  CONNECTED"
         if (currentTab == TAB_SKILLS && skillsView != null) renderSkills(force = false)
+        renderQuickSkills(data)
     }
 
     private fun sendAction(action: String, target: String) {
@@ -685,11 +762,12 @@ class HudOverlayService : Service() {
     override fun onDestroy() {
         network.shutdownNow()
         pollingStarted.set(false)
-        listOfNotNull(statusView, skillsView, reopenView, settingsView, layoutToolbar).forEach {
+        listOfNotNull(statusView, skillsView, quickSkillsView, reopenView, settingsView, layoutToolbar).forEach {
             runCatching { windows.removeView(it) }
         }
         statusView = null
         skillsView = null
+        quickSkillsView = null
         reopenView = null
         settingsView = null
         layoutToolbar = null
