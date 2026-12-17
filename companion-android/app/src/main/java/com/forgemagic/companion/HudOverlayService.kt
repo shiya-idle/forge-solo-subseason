@@ -166,6 +166,12 @@ class HudOverlayService : Service() {
         }
 
     private fun showStatusPanel() {
+        // Keep data sinks initialized for the existing snapshot/action status pipeline;
+        // these text views are deliberately not attached to the visible overlay.
+        hpLine = TextView(this)
+        manaLine = TextView(this)
+        thirstLine = TextView(this)
+        connectionLine = TextView(this)
         // Minimal, touch-through resource bars: no labels, numbers, or status text.
         val view = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
