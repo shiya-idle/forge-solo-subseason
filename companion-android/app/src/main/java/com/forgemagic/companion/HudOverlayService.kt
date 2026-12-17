@@ -237,7 +237,7 @@ class HudOverlayService : Service() {
             val key = "skill${i + 1}"
             val default = defaultPositions[i]
             val defaultMaxX = (screenWidth - dp(58)).coerceAtLeast(1)
-            val defaultMaxY = (screenHeight - dp(58)).coerceAtLeast(1)
+            val defaultMaxY = (screenHeight - dp(100)).coerceAtLeast(1)
             val item = layoutStore.load(
                 key,
                 (default.first.toFloat() / defaultMaxX).coerceIn(0f, 1f),
@@ -249,7 +249,7 @@ class HudOverlayService : Service() {
                 width = size
                 height = size
                 x = (item.x * (screenWidth - size).coerceAtLeast(0)).toInt()
-                y = (item.y * (screenHeight - size).coerceAtLeast(0)).toInt()
+                y = (item.y * (screenHeight - dp(100)).coerceAtLeast(0)).toInt()
             }
             val button = TextView(this).apply {
                 text = (i + 1).toString()
@@ -469,7 +469,7 @@ class HudOverlayService : Service() {
 
     private fun saveLayout(key: String, p: WindowManager.LayoutParams, view: View) {
         val maxX = (resources.displayMetrics.widthPixels - view.width).coerceAtLeast(1)
-        val maxY = (resources.displayMetrics.heightPixels - view.height).coerceAtLeast(1)
+        val maxY = (resources.displayMetrics.heightPixels - dp(100)).coerceAtLeast(1)
         val widthDp = if (p.width > 0) (p.width / resources.displayMetrics.density).toInt() else 190
         layoutStore.save(key, HudLayoutStore.Item(
             (p.x.toFloat() / maxX).coerceIn(0f, 1f),
