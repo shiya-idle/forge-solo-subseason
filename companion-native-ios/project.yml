@@ -15,15 +15,17 @@ targets:
     sources:
       - path: App
       - path: Shared
+    info:
+      properties:
+        NSFaceIDUsageDescription: Face ID protects access to your Forge Solo companion session.
+        NSSupportsLiveActivities: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.forgemagic.companion.ios
         INFOPLIST_KEY_CFBundleDisplayName: Forge Solo
-        INFOPLIST_KEY_NSFaceIDUsageDescription: Face ID protects access to your Forge Solo companion session.
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIStatusBarStyle: UIStatusBarStyleLightContent
-        INFOPLIST_KEY_NSSupportsLiveActivities: YES
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_STYLE: Automatic
     dependencies:
@@ -35,11 +37,14 @@ targets:
     sources:
       - path: LiveActivity
       - path: Shared/CompanionActivityAttributes.swift
+    info:
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.forgemagic.companion.ios.liveactivity
         INFOPLIST_KEY_CFBundleDisplayName: Forge Status
-        INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension
         GENERATE_INFOPLIST_FILE: YES
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
