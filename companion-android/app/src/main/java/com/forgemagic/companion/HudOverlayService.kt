@@ -515,10 +515,12 @@ class HudOverlayService : Service() {
     }
 
     private fun addPositionedWindow(view: View, key: String, defaultX: Int, defaultY: Int, defaultWidthDp: Int, touchable: Boolean = true): WindowManager.LayoutParams {
+        val defaultMaxX = (resources.displayMetrics.widthPixels - dp(defaultWidthDp)).coerceAtLeast(1)
+        val defaultMaxY = (resources.displayMetrics.heightPixels - dp(100)).coerceAtLeast(1)
         val item = layoutStore.load(
             key,
-            defaultX.toFloat() / resources.displayMetrics.widthPixels.coerceAtLeast(1),
-            defaultY.toFloat() / resources.displayMetrics.heightPixels.coerceAtLeast(1),
+            (defaultX.toFloat() / defaultMaxX).coerceIn(0f, 1f),
+            (defaultY.toFloat() / defaultMaxY).coerceIn(0f, 1f),
             defaultWidthDp
         )
         val width = dp(item.widthDp)
