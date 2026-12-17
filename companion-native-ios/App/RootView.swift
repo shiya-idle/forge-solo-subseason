@@ -153,8 +153,8 @@ struct RootView: View {
     private func field(_ title: String, text: Binding<String>, type: UITextContentType? = nil) -> some View {
         TextField(title, text: text).textContentType(type).keyboardType(type == .emailAddress ? .emailAddress : .asciiCapable).textInputAutocapitalization(.never).autocorrectionDisabled().padding(16).background(panel).clipShape(RoundedRectangle(cornerRadius: 14))
     }
-    private func meter(_ label: String, _ value: Double, _ max: Double, _ color: Color) -> some View {
-        VStack(spacing: 6) { HStack { Text(label); Spacer(); Text(max > 0 ? "\(Int(value)) / \(Int(max))" : "—") }; GeometryReader { geo in ZStack(alignment: .leading) { Capsule().fill(.white.opacity(0.08)); Capsule().fill(color).frame(width: geo.size.width * CGFloat(max > 0 ? min(1, max(0, value / max)) : 0)) } }.frame(height: 7) }.font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.7))
+    private func meter(_ label: String, _ value: Double, _ maxValue: Double, _ color: Color) -> some View {
+        VStack(spacing: 6) { HStack { Text(label); Spacer(); Text(maxValue > 0 ? "\(Int(value)) / \(Int(maxValue))" : "—") }; GeometryReader { geo in ZStack(alignment: .leading) { Capsule().fill(.white.opacity(0.08)); Capsule().fill(color).frame(width: geo.size.width * CGFloat(maxValue > 0 ? Swift.min(1, Swift.max(0, value / maxValue)) : 0)) } }.frame(height: 7) }.font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.7))
     }
     private func actionButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) { Text(title).font(.system(size: 10, weight: .black)).frame(maxWidth: .infinity).padding(12).background(Color.cyan.opacity(0.18)).foregroundStyle(.cyan).clipShape(RoundedRectangle(cornerRadius: 10)) }
