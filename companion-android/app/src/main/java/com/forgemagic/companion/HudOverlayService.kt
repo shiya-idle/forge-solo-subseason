@@ -32,6 +32,7 @@ class HudOverlayService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private val network = Executors.newSingleThreadScheduledExecutor()
     private var statusView: View? = null
+    private var statusParams: WindowManager.LayoutParams? = null
     private var skillsView: View? = null
     private var reopenView: View? = null
     private var settingsView: View? = null
@@ -194,9 +195,10 @@ class HudOverlayService : Service() {
         manaBar = compactBar(view, Color.rgb(64, 145, 255))
         thirstBar = compactBar(view, Color.rgb(42, 205, 205))
         statusView = view
-        windows.addView(view, params(Gravity.TOP or Gravity.CENTER_HORIZONTAL, touchable = false).apply {
-            y = dp(5)
-        })
+        val defaultStatusX = ((resources.displayMetrics.widthPixels - dp(270)) / 2).coerceAtLeast(0)
+        statusParams = addPositionedWindow(view, "status", defaultStatusX, dp(5), 270, touchable = false)
+        windows.addView(view, statusParams)
+        installDragHandle(view, view, "status", statusParams!!)
         view.alpha = 0f
         view.animate().alpha(1f).setDuration(180).start()
     }
@@ -226,6 +228,11 @@ class HudOverlayService : Service() {
             if (layoutEditMode) Color.rgb(34, 93, 135) else Color.argb(205, 22, 28, 38),
             if (layoutEditMode) Color.rgb(120, 210, 255) else Color.rgb(90, 110, 130)
         )
+        statusParams?.let { p ->
+            if (layoutEditMode) p.flags = p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            else p.flags = p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            statusView?.let { runCatching { windows.updateViewLayout(it, p) } }
+        }
         if (layoutEditMode) showLayoutToolbar()
         else {
             layoutToolbar?.let { runCatching { windows.removeView(it) } }
@@ -264,6 +271,7 @@ class HudOverlayService : Service() {
         val target = when (selectedLayoutKey) {
             "skills" -> skillsView
             "reopen" -> reopenView
+            "status" -> statusView
             else -> null
         } ?: return
         val old = target.layoutParams as? WindowManager.LayoutParams ?: return
@@ -289,6 +297,14 @@ class HudOverlayService : Service() {
             p.x = dp(8)
             p.y = dp(8)
             windows.updateViewLayout(view, p)
+        }
+        statusView?.let { view ->
+            val p = statusParams ?: return@let
+            p.width = dp(270)
+            p.x = ((resources.displayMetrics.widthPixels - dp(270)) / 2).coerceAtLeast(0)
+            p.y = dp(5)
+            windows.updateViewLayout(view, p)
+            saveLayout("status", p, view)
         }
         selectedLayoutKey = "skills"
     }
@@ -339,7 +355,7 @@ class HudOverlayService : Service() {
         }
     }
 
-    private fun addPositionedWindow(view: View, key: String, defaultX: Int, defaultY: Int, defaultWidthDp: Int): WindowManager.LayoutParams {
+    private fun addPositionedWindow(view: View, key: String, defaultX: Int, defaultY: Int, defaultWidthDp: Int, touchable: Boolean = true): WindowManager.LayoutParams {
         val item = layoutStore.load(
             key,
             defaultX.toFloat() / resources.displayMetrics.widthPixels.coerceAtLeast(1),
@@ -347,7 +363,7 @@ class HudOverlayService : Service() {
             defaultWidthDp
         )
         val width = dp(item.widthDp)
-        val p = params(Gravity.TOP or Gravity.LEFT).apply {
+        val p = params(Gravity.TOP or Gravity.LEFT, touchable = touchable).apply {
             this.width = width
             x = (item.x * (resources.displayMetrics.widthPixels - width).coerceAtLeast(0)).toInt()
             y = (item.y * (resources.displayMetrics.heightPixels - dp(100)).coerceAtLeast(0)).toInt()
