@@ -1,6 +1,6 @@
 package com.forgemagic.companion
 
-import android.app.Activity
+import androidx.fragment.app.FragmentActivity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -21,7 +21,7 @@ import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import javax.net.ssl.HttpsURLConnection
 
-class MainActivity : Activity() {
+class MainActivity : FragmentActivity() {
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var serverUrl: EditText
     private lateinit var email: EditText
