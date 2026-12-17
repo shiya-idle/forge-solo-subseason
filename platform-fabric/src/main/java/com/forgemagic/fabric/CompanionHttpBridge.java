@@ -140,6 +140,7 @@ final class CompanionHttpBridge implements AutoCloseable {
         }
         pairingCodes.entrySet().removeIf(entry -> entry.getValue().playerId().equals(session.playerId()));
         lastActionAt.remove(session.playerId());
+        lastInputAt.remove(session.playerId());
         JsonObject result = new JsonObject();
         result.addProperty("revoked", true);
         reply(exchange, 200, result);
