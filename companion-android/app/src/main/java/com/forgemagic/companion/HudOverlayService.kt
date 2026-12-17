@@ -18,7 +18,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
-import android.widget.FrameLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
@@ -35,8 +34,6 @@ class HudOverlayService : Service() {
     private var statusView: View? = null
     private var statusParams: WindowManager.LayoutParams? = null
     private var skillsView: View? = null
-    private var quickSkillsView: FrameLayout? = null
-    private var quickSkillsDragHandle: View? = null
     private var quickSkillsSignature = ""
     private val quickSkillButtons = mutableMapOf<String, TextView>()
     private var reopenView: View? = null
@@ -68,7 +65,6 @@ class HudOverlayService : Service() {
         layoutStore = HudLayoutStore(this)
         showStatusPanel()
         showSkillsPanel()
-        showQuickSkills()
         showSettingsButton()
     }
 
@@ -210,50 +206,41 @@ class HudOverlayService : Service() {
         view.animate().alpha(1f).setDuration(180).start()
     }
 
-    private fun showQuickSkills() {
-        if (quickSkillsView != null) return
-        val frame = FrameLayout(this)
-        frame.visibility = View.GONE
-        quickSkillsView = frame
-        val defaultX = (resources.displayMetrics.widthPixels - dp(210)).coerceAtLeast(0)
-        val defaultY = (resources.displayMetrics.heightPixels - dp(150)).coerceAtLeast(0)
-        val p = addPositionedWindow(frame, "quickskills", defaultX, defaultY, 200)
-        p.height = dp(126)
-        windows.addView(frame, p)
-        val drag = TextView(this).apply {
-            text = "⋮"
-            gravity = Gravity.CENTER
-            textSize = 16f
-            setTextColor(Color.WHITE)
-            background = roundedBackground(Color.argb(190, 18, 24, 34), Color.rgb(95, 115, 135))
-        }
-        frame.addView(drag, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.TOP or Gravity.RIGHT))
-        quickSkillsDragHandle = drag
-        drag.visibility = View.GONE
-        installDragHandle(drag, frame, "quickskills", p)
-    }
-
     private fun renderQuickSkills(data: JSONObject) {
-        val frame = quickSkillsView ?: return
         val skills = data.optJSONArray("skills") ?: return
         val signature = skills.toString()
         if (signature == quickSkillsSignature) return
         quickSkillsSignature = signature
-        frame.removeViews(1, (frame.childCount - 1).coerceAtLeast(0))
+        quickSkillButtons.values.forEach { runCatching { windows.removeView(it) } }
         quickSkillButtons.clear()
-        val defaults = listOf(
-            HudLayoutStore.Item(0f, 1f, 58),
-            HudLayoutStore.Item(0.5f, 0f, 58),
-            HudLayoutStore.Item(1f, 1f, 58)
+
+        val screenWidth = resources.displayMetrics.widthPixels
+        val screenHeight = resources.displayMetrics.heightPixels
+        val defaultPositions = listOf(
+            (screenWidth - dp(206)).coerceAtLeast(0) to (screenHeight - dp(94)).coerceAtLeast(0),
+            (screenWidth - dp(140)).coerceAtLeast(0) to (screenHeight - dp(142)).coerceAtLeast(0),
+            (screenWidth - dp(74)).coerceAtLeast(0) to (screenHeight - dp(94)).coerceAtLeast(0)
         )
         for (i in 0 until minOf(3, skills.length())) {
             val skill = skills.optJSONObject(i) ?: continue
             val skillId = skill.optString("id")
             val key = "skill${i + 1}"
-            val item = layoutStore.load(key, defaults[i].x, defaults[i].y, defaults[i].widthDp)
+            val default = defaultPositions[i]
+            val defaultMaxX = (screenWidth - dp(58)).coerceAtLeast(1)
+            val defaultMaxY = (screenHeight - dp(58)).coerceAtLeast(1)
+            val item = layoutStore.load(
+                key,
+                (default.first.toFloat() / defaultMaxX).coerceIn(0f, 1f),
+                (default.second.toFloat() / defaultMaxY).coerceIn(0f, 1f),
+                58
+            )
             val size = dp(item.widthDp)
-            val maxX = (dp(200) - size).coerceAtLeast(0)
-            val maxY = (dp(126) - size).coerceAtLeast(0)
+            val p = params(Gravity.TOP or Gravity.LEFT).apply {
+                width = size
+                height = size
+                x = (item.x * (screenWidth - size).coerceAtLeast(0)).toInt()
+                y = (item.y * (screenHeight - size).coerceAtLeast(0)).toInt()
+            }
             val button = TextView(this).apply {
                 text = (i + 1).toString()
                 gravity = Gravity.CENTER
@@ -272,59 +259,10 @@ class HudOverlayService : Service() {
                 contentDescription = skill.optString("name", "Skill ${i + 1}")
                 setOnClickListener { sendAction("cast", skillId) }
             }
-            val left = (item.x * maxX).toInt()
-            val top = (item.y * maxY).toInt()
-            frame.addView(button, FrameLayout.LayoutParams(size, size).apply {
-                leftMargin = left
-                topMargin = top
-            })
             quickSkillButtons[key] = button
-            var downX = 0f
-            var downY = 0f
-            var startLeft = left
-            var startTop = top
-            button.setOnTouchListener { _, event ->
-                if (!layoutEditMode) return@setOnTouchListener false
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        selectedLayoutKey = key
-                        downX = event.rawX
-                        downY = event.rawY
-                        val lp = button.layoutParams as FrameLayout.LayoutParams
-                        startLeft = lp.leftMargin
-                        startTop = lp.topMargin
-                        true
-                    }
-                    MotionEvent.ACTION_MOVE -> {
-                        val lp = button.layoutParams as FrameLayout.LayoutParams
-                        val maxLeft = (frame.width - button.width).coerceAtLeast(0)
-                        val maxTop = (frame.height - button.height).coerceAtLeast(0)
-                        lp.leftMargin = (startLeft + event.rawX - downX).toInt().coerceIn(0, maxLeft)
-                        lp.topMargin = (startTop + event.rawY - downY).toInt().coerceIn(0, maxTop)
-                        button.layoutParams = lp
-                        true
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        saveQuickSkillLayout(key, button, (button.width / resources.displayMetrics.density).toInt())
-                        true
-                    }
-                    else -> true
-                }
-            }
+            windows.addView(button, p)
+            installDragHandle(button, button, key, p)
         }
-        frame.visibility = if (skills.length() > 0) View.VISIBLE else View.GONE
-    }
-
-    private fun saveQuickSkillLayout(key: String, button: View, widthDp: Int) {
-        val frame = quickSkillsView ?: return
-        val lp = button.layoutParams as? FrameLayout.LayoutParams ?: return
-        val maxX = (frame.width - button.width).coerceAtLeast(1)
-        val maxY = (frame.height - button.height).coerceAtLeast(1)
-        layoutStore.save(key, HudLayoutStore.Item(
-            (lp.leftMargin.toFloat() / maxX).coerceIn(0f, 1f),
-            (lp.topMargin.toFloat() / maxY).coerceIn(0f, 1f),
-            widthDp
-        ))
     }
 
     private fun showSettingsButton() {
@@ -356,7 +294,6 @@ class HudOverlayService : Service() {
             else p.flags = p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
             statusView?.let { runCatching { windows.updateViewLayout(it, p) } }
         }
-        quickSkillsDragHandle?.visibility = if (layoutEditMode) View.VISIBLE else View.GONE
         if (layoutEditMode) showLayoutToolbar()
         else {
             layoutToolbar?.let { runCatching { windows.removeView(it) } }
@@ -394,20 +331,19 @@ class HudOverlayService : Service() {
     private fun resizeSelected(deltaDp: Int) {
         if (selectedLayoutKey.matches(Regex("skill[1-3]"))) {
             val button = quickSkillButtons[selectedLayoutKey] ?: return
-            val lp = button.layoutParams as? FrameLayout.LayoutParams ?: return
-            val current = (lp.width / resources.displayMetrics.density).toInt()
+            val p = button.layoutParams as? WindowManager.LayoutParams ?: return
+            val current = (p.width / resources.displayMetrics.density).toInt()
             val next = (current + deltaDp).coerceIn(44, 88)
-            lp.width = dp(next)
-            lp.height = dp(next)
-            button.layoutParams = lp
-            saveQuickSkillLayout(selectedLayoutKey, button, next)
+            p.width = dp(next)
+            p.height = dp(next)
+            windows.updateViewLayout(button, p)
+            saveLayout(selectedLayoutKey, p, button)
             return
         }
         val target = when (selectedLayoutKey) {
             "skills" -> skillsView
             "reopen" -> reopenView
             "status" -> statusView
-            "quickskills" -> quickSkillsView
             "settings" -> settingsView
             else -> null
         } ?: return
@@ -444,15 +380,6 @@ class HudOverlayService : Service() {
             p.y = dp(5)
             windows.updateViewLayout(view, p)
             saveLayout("status", p, view)
-        }
-        quickSkillsView?.let { view ->
-            val p = view.layoutParams as WindowManager.LayoutParams
-            p.width = dp(200)
-            p.height = dp(126)
-            p.x = (resources.displayMetrics.widthPixels - dp(210)).coerceAtLeast(0)
-            p.y = (resources.displayMetrics.heightPixels - dp(150)).coerceAtLeast(0)
-            windows.updateViewLayout(view, p)
-            saveLayout("quickskills", p, view)
         }
         settingsView?.let { view ->
             val p = settingsParams ?: return@let
@@ -847,13 +774,11 @@ class HudOverlayService : Service() {
     override fun onDestroy() {
         network.shutdownNow()
         pollingStarted.set(false)
-        listOfNotNull(statusView, skillsView, quickSkillsView, reopenView, settingsView, layoutToolbar).forEach {
+        (listOfNotNull(statusView, skillsView, reopenView, settingsView, layoutToolbar) + quickSkillButtons.values).forEach {
             runCatching { windows.removeView(it) }
         }
         statusView = null
         skillsView = null
-        quickSkillsView = null
-        quickSkillsDragHandle = null
         reopenView = null
         settingsView = null
         layoutToolbar = null
