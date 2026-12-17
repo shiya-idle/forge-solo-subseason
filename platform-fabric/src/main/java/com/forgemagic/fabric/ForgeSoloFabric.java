@@ -537,11 +537,18 @@ public final class ForgeSoloFabric implements ModInitializer {
             return showClassChangePanel(player);
         }
         var skills = ContentCatalog.routeSkills(clazz);
-        if (BedrockCompatibility.isBedrockPlayer(player.getUUID())
-                && BedrockFormService.showSkillPanel(player, skills, progression.upgradePoints(player.getUUID()),
-                progression.cooldownReduction(player.getUUID()), progression.manaUsageReduction(player.getUUID()),
-                progression.strengthEnhancement(player.getUUID()), action -> panelAction(player, action))) {
-            return 1;
+        if (BedrockCompatibility.isBedrockPlayer(player.getUUID())) {
+            boolean opened = BedrockFormService.showSkillPanel(player, skills,
+                    progression.upgradePoints(player.getUUID()),
+                    progression.cooldownReduction(player.getUUID()),
+                    progression.manaUsageReduction(player.getUUID()),
+                    progression.strengthEnhancement(player.getUUID()),
+                    action -> panelAction(player, action));
+            if (opened) return 1;
+
+            player.sendSystemMessage(Component.literal(
+                    "§cForge Solo could not open the Bedrock skill menu. Check the server console for the Bedrock form diagnostic."));
+            return 0;
         }
         player.sendSystemMessage(Component.literal("§2§l✦ FORGE / SKILL DECK")
                 .withStyle(style -> style.withFont(new FontDescription.Resource(Identifier.parse("forge_solo:forge")))));
