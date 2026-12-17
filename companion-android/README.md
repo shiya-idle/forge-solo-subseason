@@ -8,7 +8,7 @@ An Android OS-level overlay for Minecraft Bedrock. It is separate from Bedrock's
 - A compact three-button skill arc in the lower-right area. Each button casts one of the first three skills supplied by the server.
 - A Skill Loadout panel with class, rank, upgrade points, skills, upgrades and allowlisted server menu commands.
 - The Skill Loadout panel can be closed and reopened independently.
-- A Settings control opens layout-edit mode. In that mode, the status bars, Skill Loadout panel and quick-skill group can be repositioned. The three quick-skill buttons can also be moved and resized independently.
+- A Settings control opens layout-edit mode. In that mode, the status bars, Skill Loadout panel, Settings control and each quick-skill button can be repositioned. The three quick-skill buttons can also be resized independently.
 - Layout positions and quick-skill sizes are stored locally on the device using normalized screen coordinates. Save exits edit mode; Reset restores the default layout.
 - In-game one-time pairing command: `/fern companion pair`.
 - HTTPS-only Android pairing and API requests.
@@ -71,6 +71,6 @@ Use JDK 17, Android SDK platform 36 and Android build-tools 36.0.0. The GitHub A
 3. In Minecraft, run `/fern companion pair` and enter the one-time code in the app.
 4. Grant **Display over other apps** permission.
 5. Start the HUD overlay and switch to Minecraft Bedrock.
-6. Tap Settings to enter layout-edit mode. Drag the Skill Loadout header or the visible edit handles; drag individual skill buttons to customize the arc. Use +/− to resize the selected element, Save to finish, or Reset to restore defaults.
+6. Tap Settings to enter layout-edit mode. Drag the Skill Loadout header or individual skill buttons to customize the layout. Use +/− to resize the selected element, Save to finish, or Reset to restore defaults.
 
 Android may restrict overlays on some screens or by device-vendor policy. The HUD is an Android OS-level overlay, not a native Bedrock screen. The Status bars are visible during normal play; the Skill Loadout panel can be closed and reopened independently.
