@@ -702,7 +702,7 @@ public final class ForgeSoloFabric implements ModInitializer {
         }
         MinecraftServer server = player.level().getServer();
         if (server != null) server.execute(() ->
-                server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "/" + command));
+                server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), command));
     }
     private String upgradeSummary(ServerPlayer player) { return "points=" + progression.upgradePoints(player.getUUID()) + " · CDR=" + String.format(java.util.Locale.ROOT, "%.3f", progression.cooldownReduction(player.getUUID())) + " · MU=" + String.format(java.util.Locale.ROOT, "%.3f", progression.manaUsageReduction(player.getUUID())) + " · Strength=" + String.format(java.util.Locale.ROOT, "%.3f", progression.strengthEnhancement(player.getUUID())); }
     private void showUpgradeLines(ServerPlayer player) {
