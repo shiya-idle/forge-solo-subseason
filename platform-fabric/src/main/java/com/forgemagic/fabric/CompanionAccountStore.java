@@ -24,6 +24,7 @@ final class CompanionAccountStore implements AutoCloseable {
 
     CompanionAccountStore(java.nio.file.Path databaseFile) throws SQLException, java.io.IOException {
         java.nio.file.Files.createDirectories(databaseFile.toAbsolutePath().getParent());
+        Class.forName("org.sqlite.JDBC");
         this.jdbcUrl = "jdbc:sqlite:" + databaseFile.toAbsolutePath();
         try (Connection c = connect(); var s = c.createStatement()) {
             s.execute("PRAGMA journal_mode=WAL");
