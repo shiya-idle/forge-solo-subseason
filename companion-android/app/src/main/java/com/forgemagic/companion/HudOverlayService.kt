@@ -312,7 +312,7 @@ class HudOverlayService : Service() {
             return button to p
         }
         val width = resources.displayMetrics.widthPixels
-        val upgrade = addTopButton("UP", "upgrade", (width - dp(108)).coerceAtLeast(0)) {
+        val upgrade = addTopButton("UPG", "upgrade", (width - dp(108)).coerceAtLeast(0)) {
             openPanelTab(TAB_UPGRADES)
         }
         upgradeButton = upgrade.first
