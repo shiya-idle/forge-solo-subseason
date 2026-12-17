@@ -438,6 +438,13 @@ class HudOverlayService : Service() {
     ) {
         var lastTapAt = 0L
         var enabled = false
+        val heartbeat = object : Runnable {
+            override fun run() {
+                if (!enabled) return
+                sendAction(action, "1")
+                main.postDelayed(this, 240)
+            }
+        }
         installGameplayTouch(
             view, key, params,
             onDown = {},
@@ -446,7 +453,13 @@ class HudOverlayService : Service() {
                 val now = android.os.SystemClock.uptimeMillis()
                 if (lastTapAt != 0L && now - lastTapAt <= 330L) {
                     enabled = !enabled
-                    sendAction(action, if (enabled) "1" else "0")
+                    if (enabled) {
+                        sendAction(action, "1")
+                        main.postDelayed(heartbeat, 240)
+                    } else {
+                        main.removeCallbacks(heartbeat)
+                        sendAction(action, "0")
+                    }
                     lastTapAt = 0L
                 } else {
                     lastTapAt = now
@@ -1092,6 +1105,7 @@ class HudOverlayService : Service() {
     }
 
     override fun onDestroy() {
+        main.removeCallbacksAndMessages(null)
         network.shutdownNow()
         pollingStarted.set(false)
         (listOfNotNull(
