@@ -41,6 +41,10 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -771,7 +775,7 @@ public final class ForgeSoloFabric implements ModInitializer {
 
     /**
      * Narrow action entry point for an authenticated companion session.
-     * Only the documented skill, upgrade and allowlisted-command actions are accepted;
+     * Only the documented skill, upgrade, movement, combat and allowlisted-command actions are accepted;
      * callers must dispatch on the Minecraft server thread and bind the session to this exact player.
      */
     public boolean companionAction(ServerPlayer player, String action, String target) {
@@ -786,8 +790,60 @@ public final class ForgeSoloFabric implements ModInitializer {
                 yield upgrade(player, target, false) == 1;
             }
             case "command" -> companionCommand(player, target);
+            case "move" -> companionMove(player, target);
+            case "sprint" -> companionToggle(player, target, true);
+            case "crouch" -> companionToggle(player, target, false);
+            case "attack" -> companionAttack(player);
+            case "break" -> companionBreak(player);
             default -> false;
         };
+    }
+
+    private boolean companionMove(ServerPlayer player, String input) {
+        String[] axes = input.split(",", -1);
+        if (axes.length != 2) return false;
+        final double strafe;
+        final double forward;
+        try {
+            strafe = Double.parseDouble(axes[0]);
+            forward = Double.parseDouble(axes[1]);
+        } catch (NumberFormatException error) {
+            return false;
+        }
+        if (!Double.isFinite(strafe) || !Double.isFinite(forward)
+                || Math.abs(strafe) > 1.0 || Math.abs(forward) > 1.0) return false;
+        double length = Math.sqrt(strafe * strafe + forward * forward);
+        double scale = length > 1.0 ? 1.0 / length : 1.0;
+        double yaw = Math.toRadians(player.getYRot());
+        double x = (-Math.sin(yaw) * forward + Math.cos(yaw) * strafe) * scale;
+        double z = (Math.cos(yaw) * forward + Math.sin(yaw) * strafe) * scale;
+        Vec3 current = player.getDeltaMovement();
+        double speed = player.isSprinting() ? 0.145 : 0.105;
+        player.setDeltaMovement(x * speed, current.y, z * speed);
+        return true;
+    }
+
+    private boolean companionToggle(ServerPlayer player, String value, boolean sprint) {
+        if (!"0".equals(value) && !"1".equals(value)) return false;
+        boolean enabled = "1".equals(value);
+        if (sprint) player.setSprinting(enabled);
+        else player.setShiftKeyDown(enabled);
+        return true;
+    }
+
+    private boolean companionAttack(ServerPlayer player) {
+        HitResult hit = player.pick(4.5, 1.0F, false);
+        if (!(hit instanceof EntityHitResult entityHit)) return false;
+        var target = entityHit.getEntity();
+        if (target == player || !target.isAlive() || player.distanceToSqr(target) > 20.25) return false;
+        player.attack(target);
+        return true;
+    }
+
+    private boolean companionBreak(ServerPlayer player) {
+        HitResult hit = player.pick(5.0, 1.0F, false);
+        if (!(hit instanceof BlockHitResult blockHit)) return false;
+        return player.gameMode.destroyBlock(blockHit.getBlockPos());
     }
 
     /**
