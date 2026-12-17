@@ -33,7 +33,9 @@ public final class BedrockFormService {
                 + "QUICK SKILLS\n"
                 + skills.stream().limit(3).map(SkillDefinition::displayName).collect(Collectors.joining("  •  "))
                 + "\n\nSelect a skill to cast. Server checks mana, cooldowns and class access.";
-        List<String> labels = new java.util.ArrayList<>(skills.stream().map(BedrockFormService::skillButtonLabel).toList());
+        List<String> labels = new java.util.ArrayList<>(java.util.stream.IntStream.range(0, skills.size())
+                .mapToObj(index -> (index < 3 ? "QUICK " + (index + 1) + "  •  " : "") + skillButtonLabel(skills.get(index)))
+                .toList());
         labels.add("UPGRADES  ›");
         labels.add("MENU  ›");
         labels.add("× CLOSE LOADOUT");
