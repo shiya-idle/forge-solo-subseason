@@ -122,7 +122,7 @@ final class CompanionAccountStore implements AutoCloseable {
     private String normalizeEmail(String email) {
         if (email == null) throw new IllegalArgumentException("invalid_email");
         String value = email.trim().toLowerCase(java.util.Locale.ROOT);
-        if (value.length() > 254 || !value.matches("[A-Z0-9._%+-]{1,64}@[A-Z0-9.-]{1,189}\\.[A-Z]{2,24}")) {
+        if (value.length() > 254 || !value.matches("[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,189}\\.[a-z]{2,24}")) {
             throw new IllegalArgumentException("invalid_email");
         }
         return value;
