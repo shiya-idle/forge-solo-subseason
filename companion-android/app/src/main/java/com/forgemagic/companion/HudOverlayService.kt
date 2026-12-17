@@ -99,7 +99,7 @@ class HudOverlayService : Service() {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(2), dp(2), dp(2), dp(2))
         background = null
-        minimumWidth = dp(166)
+        minimumWidth = dp(120)
         addView(TextView(this@HudOverlayService).apply {
             text = title
             setTextColor(accent)
