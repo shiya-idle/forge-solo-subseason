@@ -36,6 +36,7 @@ class HudOverlayService : Service() {
     private var statusParams: WindowManager.LayoutParams? = null
     private var skillsView: View? = null
     private var quickSkillsView: FrameLayout? = null
+    private var quickSkillsDragHandle: View? = null
     private var quickSkillsSignature = ""
     private var reopenView: View? = null
     private var settingsView: View? = null
@@ -210,6 +211,7 @@ class HudOverlayService : Service() {
     private fun showQuickSkills() {
         if (quickSkillsView != null) return
         val frame = FrameLayout(this)
+        frame.visibility = View.GONE
         quickSkillsView = frame
         val defaultX = (resources.displayMetrics.widthPixels - dp(210)).coerceAtLeast(0)
         val defaultY = (resources.displayMetrics.heightPixels - dp(150)).coerceAtLeast(0)
@@ -224,6 +226,8 @@ class HudOverlayService : Service() {
             background = roundedBackground(Color.argb(190, 18, 24, 34), Color.rgb(95, 115, 135))
         }
         frame.addView(drag, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.TOP or Gravity.RIGHT))
+        quickSkillsDragHandle = drag
+        drag.visibility = View.GONE
         installDragHandle(drag, frame, "quickskills", p)
     }
 
@@ -300,6 +304,7 @@ class HudOverlayService : Service() {
             else p.flags = p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
             statusView?.let { runCatching { windows.updateViewLayout(it, p) } }
         }
+        quickSkillsDragHandle?.visibility = if (layoutEditMode) View.VISIBLE else View.GONE
         if (layoutEditMode) showLayoutToolbar()
         else {
             layoutToolbar?.let { runCatching { windows.removeView(it) } }
@@ -768,6 +773,7 @@ class HudOverlayService : Service() {
         statusView = null
         skillsView = null
         quickSkillsView = null
+        quickSkillsDragHandle = null
         reopenView = null
         settingsView = null
         layoutToolbar = null
