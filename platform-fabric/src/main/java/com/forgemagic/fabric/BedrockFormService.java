@@ -110,8 +110,8 @@ public final class BedrockFormService {
             Object floodgatePlayer = apiClass.getMethod("getPlayer", java.util.UUID.class)
                     .invoke(api, player.getUUID());
             if (floodgatePlayer == null) {
-                ForgeSoloFabric.LOGGER.warn("Bedrock form unavailable: FloodgateApi.getPlayer returned null for {} ({})",
-                        player.getGameProfile().getName(), player.getUUID());
+                ForgeSoloFabric.LOGGER.warn("Bedrock form unavailable: FloodgateApi.getPlayer returned null for UUID {}",
+                        player.getUUID());
                 return false;
             }
 
@@ -166,12 +166,12 @@ public final class BedrockFormService {
             }
             Object result = sendForm.invoke(floodgatePlayer, form);
             if (result instanceof Boolean accepted && !accepted) {
-                ForgeSoloFabric.LOGGER.warn("Floodgate rejected Bedrock form {} for player {} ({})",
-                        title, player.getGameProfile().getName(), player.getUUID());
+                ForgeSoloFabric.LOGGER.warn("Floodgate rejected Bedrock form {} for UUID {}",
+                        title, player.getUUID());
                 return false;
             }
-            ForgeSoloFabric.LOGGER.info("Sent Bedrock form '{}' to {} ({})",
-                    title, player.getGameProfile().getName(), player.getUUID());
+            ForgeSoloFabric.LOGGER.info("Sent Bedrock form '{}' to UUID {}",
+                    title, player.getUUID());
             return true;
         } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
             ForgeSoloFabric.LOGGER.warn("Could not open Bedrock skill form for player {}", player.getUUID(), failure);
