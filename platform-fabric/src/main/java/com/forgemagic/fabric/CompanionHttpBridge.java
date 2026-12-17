@@ -97,7 +97,7 @@ final class CompanionHttpBridge implements AutoCloseable {
         } catch (Exception e) {
             ForgeSoloFabric.LOGGER.error("Companion account registration failed",e);
             reply(ex,500,error("account_storage_error"));
-        } finally { java.util.Arrays.fill(password,'\\0'); }
+        } finally { java.util.Arrays.fill(password,'\0'); }
     }
 
     private void handleLogin(HttpExchange ex) throws IOException {
@@ -114,7 +114,7 @@ final class CompanionHttpBridge implements AutoCloseable {
         } catch (Exception e) {
             ForgeSoloFabric.LOGGER.error("Companion login failed",e);
             reply(ex,500,error("account_storage_error"));
-        } finally { java.util.Arrays.fill(password,'\\0'); }
+        } finally { java.util.Arrays.fill(password,'\0'); }
     }
 
     private void handleSnapshot(HttpExchange ex) throws IOException {
