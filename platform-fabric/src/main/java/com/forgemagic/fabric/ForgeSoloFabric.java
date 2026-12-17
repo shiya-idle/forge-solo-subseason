@@ -771,8 +771,8 @@ public final class ForgeSoloFabric implements ModInitializer {
 
     /**
      * Narrow action entry point for an authenticated companion session.
-     * Only the two documented action types are accepted; callers must dispatch on
-     * the Minecraft server thread and bind the session to this exact player.
+     * Only the documented skill, upgrade and allowlisted-command actions are accepted;
+     * callers must dispatch on the Minecraft server thread and bind the session to this exact player.
      */
     public boolean companionAction(ServerPlayer player, String action, String target) {
         if (player == null || action == null || target == null || target.length() > 96) return false;
