@@ -1,4 +1,11 @@
 import SwiftUI
+import UIKit
+
+private struct ActionItem: Identifiable {
+    let title: String
+    let target: String
+    var id: String { target }
+}
 
 struct RootView: View {
     @EnvironmentObject private var model: CompanionModel
@@ -42,7 +49,7 @@ struct RootView: View {
                         .textContentType(model.isRegistering ? .newPassword : .password)
                         .textInputAutocapitalization(.never).padding(16).background(panel).clipShape(RoundedRectangle(cornerRadius: 14))
                     if model.isRegistering {
-                        field("8-character Minecraft pairing code", text: $code, type: .asciiCapable)
+                        field("8-character Minecraft pairing code", text: $code, type: .oneTimeCode)
                             .textInputAutocapitalization(.characters)
                     }
                     Button { Task { await model.signIn(email: email, password: password, code: code.uppercased()) } } label: {
@@ -114,14 +121,14 @@ struct RootView: View {
             } else if model.selectedTab == "UPGRADES" {
                 eyebrow("UPGRADE PATHS")
                 Text("Available points: \(model.snapshot?.upgradePoints ?? 0)").foregroundStyle(.white.opacity(0.6))
-                ForEach([("COOLDOWN", "cooldown"), ("MANA EFFICIENCY", "mana"), ("STRENGTH", "strength")], id: \.1) { item in
-                    actionRow(item.0, button: "UPGRADE") { Task { await model.perform("upgrade", item.1) } }
+                ForEach([ActionItem(title: "COOLDOWN", target: "cooldown"), ActionItem(title: "MANA EFFICIENCY", target: "mana"), ActionItem(title: "STRENGTH", target: "strength")]) { item in
+                    actionRow(item.title, button: "UPGRADE") { Task { await model.perform("upgrade", item.target) } }
                 }
             } else {
                 eyebrow("PLAYER MENU")
                 if model.visibleMenu {
-                    ForEach([("WAYPOINTS","waypoints"),("QUEST BOARD","quests"),("ARCANA","arcana"),("CLASS STATUS","class"),("PLAYER MENU","fern"),("RETURN MENU","fern return"),("LEADERBOARD","leaderboard"),("MUSIC MENU","fern music"),("CRAFTSMAN MENU","craftsman")], id: \.1) { item in
-                        actionRow(item.0, button: "OPEN") { Task { await model.perform("command", item.1) } }
+                    ForEach([ActionItem(title: "WAYPOINTS", target: "waypoints"), ActionItem(title: "QUEST BOARD", target: "quests"), ActionItem(title: "ARCANA", target: "arcana"), ActionItem(title: "CLASS STATUS", target: "class"), ActionItem(title: "PLAYER MENU", target: "fern"), ActionItem(title: "RETURN MENU", target: "fern return"), ActionItem(title: "LEADERBOARD", target: "leaderboard"), ActionItem(title: "MUSIC MENU", target: "fern music"), ActionItem(title: "CRAFTSMAN MENU", target: "craftsman")]) { item in
+                        actionRow(item.title, button: "OPEN") { Task { await model.perform("command", item.target) } }
                     }
                 }
             }
