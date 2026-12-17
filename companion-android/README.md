@@ -25,6 +25,8 @@ Android overlays cannot universally disable or replace Minecraft Bedrock's nativ
 
 The current server API supports skill casts, upgrades and an allowlisted set of mod commands. A native-feeling movement joystick, crouch/sprint input and basic attack/break action are not implemented yet. The quick-skill arc is functional, but this branch should not be treated as a complete replacement for Bedrock's native controls.
 
+**Gesture-injection finding:** Android's public `AccessibilityService.dispatchGesture()` API cancels any gestures already in progress, including gestures initiated by the user. That makes it unsuitable as a transparent second-finger input path while a player is simultaneously dragging the native Bedrock camera. This branch deliberately does not enable an AccessibilityService or claim that injected joystick gestures can coexist with camera swipes. See the [Android API reference](https://developer.android.com/reference/android/accessibilityservice/AccessibilityService#dispatchGesture(android.accessibilityservice.GestureDescription,android.accessibilityservice.AccessibilityService.GestureResultCallback,android.os.Handler)).
+
 Device-level testing is still required. Android overlay scaling, vendor restrictions, touch behavior, reconnect behavior and real gameplay actions have not yet been validated on the target phone.
 
 ## Secure network setup
