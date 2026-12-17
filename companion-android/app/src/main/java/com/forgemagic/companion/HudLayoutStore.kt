@@ -16,7 +16,7 @@ internal class HudLayoutStore(context: Context) {
         Item(
             prefs.getFloat("${key}_x", defaultX).coerceIn(0f, 1f),
             prefs.getFloat("${key}_y", defaultY).coerceIn(0f, 1f),
-            prefs.getInt("${key}_width", defaultWidthDp).coerceIn(44, 420)
+            prefs.getInt("${key}_width", defaultWidthDp).coerceIn(36, 420)
         )
 
     fun save(key: String, item: Item) {
