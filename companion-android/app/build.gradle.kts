@@ -3,6 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+dependencies {
+    implementation("androidx.biometric:biometric:1.1.0")
+}
+
 android {
     namespace = "com.forgemagic.companion"
     compileSdk = 36
