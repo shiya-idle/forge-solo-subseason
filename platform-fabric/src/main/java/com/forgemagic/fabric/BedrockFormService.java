@@ -26,27 +26,61 @@ public final class BedrockFormService {
                                          double cooldownReduction, double manaReduction, double strengthEnhancement,
                                          Consumer<String> onAction) {
         if (skills == null || skills.isEmpty()) return false;
-
         String className = classNameFrom(skills.getFirst().id());
-        String content = "Tap an ability to cast. Mana and cooldowns are checked by the server.\n"
-                + "Upgrade points: " + upgradePoints + "\n"
-                + String.format(Locale.ROOT, "CDR %.3f · MU %.3f · STR %.3f\n\n", cooldownReduction, manaReduction, strengthEnhancement)
-                + skills.stream()
-                .map(skill -> "§b" + skill.displayName() + "§r — " + skill.description())
-                .collect(Collectors.joining("\n\n"));
+        String content = "PLAYER / STATUS  •  " + className + "\n"
+                + "UPGRADE POINTS  " + upgradePoints + "\n"
+                + String.format(Locale.ROOT, "CDR %.3f  •  MANA %.3f  •  STR %.3f\n\n", cooldownReduction, manaReduction, strengthEnhancement)
+                + "QUICK SKILLS\n"
+                + skills.stream().limit(3).map(SkillDefinition::displayName).collect(Collectors.joining("  •  "))
+                + "\n\nSelect a skill to cast. Server checks mana, cooldowns and class access.";
         List<String> labels = new java.util.ArrayList<>(skills.stream().map(BedrockFormService::skillButtonLabel).toList());
-        labels.add("Upgrade CDR (+0.005)");
-        labels.add("Upgrade Mana Usage (+0.007)");
-        labels.add("Upgrade Strength (+0.03)");
-        labels.add("× Close panel");
+        labels.add("UPGRADES  ›");
+        labels.add("MENU  ›");
+        labels.add("× CLOSE LOADOUT");
         List<String> images = new java.util.ArrayList<>(skills.stream().map(skill -> ICON_ROOT + iconFor(skill.action())).toList());
-        images.add(ICON_ROOT + "arcane.png"); images.add(ICON_ROOT + "nature.png"); images.add(ICON_ROOT + "impact.png");
-        images.add("");
-        return showButtons(player, "✦ " + className + " SKILL DECK", content, labels, images, index -> {
+        images.add(""); images.add(""); images.add("");
+        return showButtons(player, "FORGE SOLO  •  SKILL LOADOUT", content, labels, images, index -> {
             if (index >= 0 && index < skills.size()) onAction.accept("cast:" + skills.get(index).id());
-            else if (index == skills.size()) onAction.accept("upgrade:cooldown");
-            else if (index == skills.size() + 1) onAction.accept("upgrade:mana");
-            else if (index == skills.size() + 2) onAction.accept("upgrade:strength");
+            else if (index == skills.size()) onAction.accept("open:upgrades");
+            else if (index == skills.size() + 1) onAction.accept("open:menu");
+        });
+    }
+
+    public static boolean showUpgradePanel(ServerPlayer player, int points, double cooldownReduction,
+                                           double manaReduction, double strengthEnhancement,
+                                           Consumer<String> onAction) {
+        String content = "UPGRADE POINTS  " + points + "\n"
+                + String.format(Locale.ROOT, "COOLDOWN  %.3f\nMANA EFFICIENCY  %.3f\nSTRENGTH  %.3f\n\n",
+                cooldownReduction, manaReduction, strengthEnhancement)
+                + "Each upgrade spends one point. All purchases are validated by the server.";
+        List<String> labels = List.of("＋ COOLDOWN  •  0.005", "＋ MANA EFFICIENCY  •  0.007",
+                "＋ STRENGTH  •  0.03", "‹ SKILLS", "MENU  ›", "× CLOSE LOADOUT");
+        List<String> images = List.of(ICON_ROOT + "arcane.png", ICON_ROOT + "nature.png",
+                ICON_ROOT + "impact.png", "", "", "");
+        return showButtons(player, "FORGE SOLO  •  UPGRADES", content, labels, images, index -> {
+            switch (index) {
+                case 0 -> onAction.accept("upgrade:cooldown");
+                case 1 -> onAction.accept("upgrade:mana");
+                case 2 -> onAction.accept("upgrade:strength");
+                case 3 -> onAction.accept("open:skills");
+                case 4 -> onAction.accept("open:menu");
+                default -> { }
+            }
+        });
+    }
+
+    public static boolean showMenuPanel(ServerPlayer player, Consumer<String> onAction) {
+        List<String> labels = List.of("WAYPOINTS", "QUEST BOARD", "ARCANA", "CLASS STATUS",
+                "PLAYER MENU", "RETURN MENU", "LEADERBOARD", "MUSIC MENU", "CRAFTSMAN MENU",
+                "‹ SKILLS", "UPGRADES  ›", "× CLOSE LOADOUT");
+        List<String> images = Collections.nCopies(labels.size(), "");
+        String content = "SERVER FEATURES\nChoose an in-game destination. Server permissions remain in force.";
+        return showButtons(player, "FORGE SOLO  •  MENU", content, labels, images, index -> {
+            String[] commands = {"waypoints", "quests", "arcana", "class", "fern",
+                    "fern return", "leaderboard", "fern music", "craftsman"};
+            if (index >= 0 && index < commands.length) onAction.accept("command:" + commands[index]);
+            else if (index == 9) onAction.accept("open:skills");
+            else if (index == 10) onAction.accept("open:upgrades");
         });
     }
 
