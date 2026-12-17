@@ -38,6 +38,7 @@ class HudOverlayService : Service() {
     private var quickSkillsView: FrameLayout? = null
     private var quickSkillsDragHandle: View? = null
     private var quickSkillsSignature = ""
+    private val quickSkillButtons = mutableMapOf<String, TextView>()
     private var reopenView: View? = null
     private var settingsView: View? = null
     private var layoutToolbar: View? = null
@@ -238,17 +239,22 @@ class HudOverlayService : Service() {
         if (signature == quickSkillsSignature) return
         quickSkillsSignature = signature
         frame.removeViews(1, (frame.childCount - 1).coerceAtLeast(0))
-        val positions = listOf(
-            dp(4) to dp(56),
-            dp(70) to dp(8),
-            dp(136) to dp(56)
+        quickSkillButtons.clear()
+        val defaults = listOf(
+            HudLayoutStore.Item(0f, 1f, 58),
+            HudLayoutStore.Item(0.5f, 0f, 58),
+            HudLayoutStore.Item(1f, 1f, 58)
         )
         for (i in 0 until minOf(3, skills.length())) {
             val skill = skills.optJSONObject(i) ?: continue
             val skillId = skill.optString("id")
-            val label = (i + 1).toString()
+            val key = "skill${i + 1}"
+            val item = layoutStore.load(key, defaults[i].x, defaults[i].y, defaults[i].widthDp)
+            val size = dp(item.widthDp)
+            val maxX = (dp(200) - size).coerceAtLeast(0)
+            val maxY = (dp(126) - size).coerceAtLeast(0)
             val button = TextView(this).apply {
-                text = label
+                text = (i + 1).toString()
                 gravity = Gravity.CENTER
                 textSize = 18f
                 typeface = Typeface.DEFAULT_BOLD
@@ -265,13 +271,59 @@ class HudOverlayService : Service() {
                 contentDescription = skill.optString("name", "Skill ${i + 1}")
                 setOnClickListener { sendAction("cast", skillId) }
             }
-            val (x, y) = positions[i]
-            frame.addView(button, FrameLayout.LayoutParams(dp(58), dp(58)).apply {
-                leftMargin = x
-                topMargin = y
+            val left = (item.x * maxX).toInt()
+            val top = (item.y * maxY).toInt()
+            frame.addView(button, FrameLayout.LayoutParams(size, size).apply {
+                leftMargin = left
+                topMargin = top
             })
+            quickSkillButtons[key] = button
+            var downX = 0f
+            var downY = 0f
+            var startLeft = left
+            var startTop = top
+            button.setOnTouchListener { _, event ->
+                if (!layoutEditMode) return@setOnTouchListener false
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        selectedLayoutKey = key
+                        downX = event.rawX
+                        downY = event.rawY
+                        val lp = button.layoutParams as FrameLayout.LayoutParams
+                        startLeft = lp.leftMargin
+                        startTop = lp.topMargin
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val lp = button.layoutParams as FrameLayout.LayoutParams
+                        val maxLeft = (frame.width - button.width).coerceAtLeast(0)
+                        val maxTop = (frame.height - button.height).coerceAtLeast(0)
+                        lp.leftMargin = (startLeft + event.rawX - downX).toInt().coerceIn(0, maxLeft)
+                        lp.topMargin = (startTop + event.rawY - downY).toInt().coerceIn(0, maxTop)
+                        button.layoutParams = lp
+                        true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        saveQuickSkillLayout(key, button, (button.width / resources.displayMetrics.density).toInt())
+                        true
+                    }
+                    else -> true
+                }
+            }
         }
         frame.visibility = if (skills.length() > 0) View.VISIBLE else View.GONE
+    }
+
+    private fun saveQuickSkillLayout(key: String, button: View, widthDp: Int) {
+        val frame = quickSkillsView ?: return
+        val lp = button.layoutParams as? FrameLayout.LayoutParams ?: return
+        val maxX = (frame.width - button.width).coerceAtLeast(1)
+        val maxY = (frame.height - button.height).coerceAtLeast(1)
+        layoutStore.save(key, HudLayoutStore.Item(
+            (lp.leftMargin.toFloat() / maxX).coerceIn(0f, 1f),
+            (lp.topMargin.toFloat() / maxY).coerceIn(0f, 1f),
+            widthDp
+        ))
     }
 
     private fun showSettingsButton() {
@@ -340,6 +392,17 @@ class HudOverlayService : Service() {
     }
 
     private fun resizeSelected(deltaDp: Int) {
+        if (selectedLayoutKey.matches(Regex("skill[1-3]"))) {
+            val button = quickSkillButtons[selectedLayoutKey] ?: return
+            val lp = button.layoutParams as? FrameLayout.LayoutParams ?: return
+            val current = (lp.width / resources.displayMetrics.density).toInt()
+            val next = (current + deltaDp).coerceIn(44, 88)
+            lp.width = dp(next)
+            lp.height = dp(next)
+            button.layoutParams = lp
+            saveQuickSkillLayout(selectedLayoutKey, button, next)
+            return
+        }
         val target = when (selectedLayoutKey) {
             "skills" -> skillsView
             "reopen" -> reopenView
@@ -382,11 +445,14 @@ class HudOverlayService : Service() {
         quickSkillsView?.let { view ->
             val p = view.layoutParams as WindowManager.LayoutParams
             p.width = dp(200)
+            p.height = dp(126)
             p.x = (resources.displayMetrics.widthPixels - dp(210)).coerceAtLeast(0)
             p.y = (resources.displayMetrics.heightPixels - dp(150)).coerceAtLeast(0)
             windows.updateViewLayout(view, p)
             saveLayout("quickskills", p, view)
         }
+        quickSkillsSignature = ""
+        latestSnapshot?.let { renderQuickSkills(it) }
         selectedLayoutKey = "skills"
     }
 
