@@ -168,7 +168,7 @@ class HudOverlayService : Service() {
             progress = 0
             progressTintList = android.content.res.ColorStateList.valueOf(color)
             progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.argb(150, 18, 24, 34))
-            parent.addView(this, LinearLayout.LayoutParams(dp(82), dp(5)).apply {
+            parent.addView(this, LinearLayout.LayoutParams(0, dp(5), 1f).apply {
                 marginStart = dp(4)
                 marginEnd = dp(4)
             })
