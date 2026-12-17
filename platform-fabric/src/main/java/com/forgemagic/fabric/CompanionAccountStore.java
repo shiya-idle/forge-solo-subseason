@@ -40,9 +40,10 @@ final class CompanionAccountStore implements AutoCloseable {
     private void restrictPermissions(java.nio.file.Path path, String mode) {
         try {
             java.nio.file.Files.setPosixFilePermissions(path, java.nio.file.attribute.PosixFilePermissions.fromString(mode));
-        } catch (UnsupportedOperationException | IOException ignored) {
+        } catch (UnsupportedOperationException | java.io.IOException ignored) {
             // Non-POSIX filesystems retain their platform defaults.
         }
+    }
 
     synchronized String register(String email, char[] password, UUID playerId) throws Exception {
         String normalized = normalizeEmail(email);
