@@ -80,6 +80,12 @@ final class CompanionHttpBridge implements AutoCloseable {
         if (!hasString(body,"email") || !hasString(body,"password") || !hasString(body,"code")) {
             reply(ex,400,error("invalid_request")); return;
         }
+        String email = body.get("email").getAsString().trim();
+        String rawPassword = body.get("password").getAsString();
+        if (rawPassword.length() < 10 || rawPassword.length() > 128
+                || !email.toLowerCase(java.util.Locale.ROOT).matches("[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,189}\\\\.[a-z]{2,24}")) {
+            reply(ex,400,error("invalid_request")); return;
+        }
         String code = body.get("code").getAsString().trim().toUpperCase(java.util.Locale.ROOT);
         if (!code.matches("[A-HJ-NP-Z2-9]{8}")) { reply(ex,400,error("invalid_request")); return; }
         PairingCode pending = pairingCodes.get(code);
