@@ -1,7 +1,6 @@
 package com.forgemagic.companion
 
 import android.content.Context
-import kotlin.math.roundToInt
 
 /**
  * Per-device HUD layout. Positions are normalized to the usable display area,
@@ -23,7 +22,7 @@ internal class HudLayoutStore(context: Context) {
         prefs.edit()
             .putFloat("${key}_x", item.x.coerceIn(0f, 1f))
             .putFloat("${key}_y", item.y.coerceIn(0f, 1f))
-            .putInt("${key}_width", item.widthDp.coerceIn(44, 420))
+            .putInt("${key}_width", item.widthDp.coerceIn(36, 420))
             .apply()
     }
 
