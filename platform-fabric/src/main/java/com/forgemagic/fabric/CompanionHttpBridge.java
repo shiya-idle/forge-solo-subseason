@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * never expose this listener directly to the public internet.
  */
 final class CompanionHttpBridge implements AutoCloseable {
-    private static final long PAIR_TTL_MS = Duration.ofSeconds(90).toMillis();
+    private static final long PAIR_TTL_MS = Duration.ofMinutes(5).toMillis();
     private static final long TOKEN_TTL_MS = Duration.ofHours(12).toMillis();
     private static final int MAX_BODY_BYTES = 4096;
 
