@@ -39,10 +39,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
-import net.minecraft.world.phys.EntityHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.slf4j.Logger;
@@ -789,34 +785,9 @@ public final class ForgeSoloFabric implements ModInitializer {
                 if (!target.matches("[a-z_]{1,24}")) yield false;
                 yield upgrade(player, target, false) == 1;
             }
-            case "attack" -> target.equals("primary") && companionPrimaryAttack(player);
             case "command" -> companionCommand(player, target);
             default -> false;
         };
-    }
-
-    /**
-     * Resolve the paired player's current server-side view ray and apply one normal
-     * Minecraft attack. The companion never supplies an entity ID or coordinates.
-     */
-    private boolean companionPrimaryAttack(ServerPlayer player) {
-        if (player.isSpectator() || !player.isAlive()) return false;
-        HitResult hit = ProjectileUtil.getHitResultOnViewVector(
-                player,
-                entity -> entity != player && entity.isAlive() && entity.isPickable(),
-                4.0
-        );
-        if (!(hit instanceof EntityHitResult entityHit)) return false;
-        if (!(entityHit.getEntity() instanceof LivingEntity target)
-                || target == player
-                || !target.isAlive()
-                || !player.isWithinEntityInteractionRange(target)
-                || player.getAttackStrengthScale(0.5F) < 0.9F) {
-            return false;
-        }
-        player.attack(target);
-        player.swing(InteractionHand.MAIN_HAND);
-        return true;
     }
 
     /**
