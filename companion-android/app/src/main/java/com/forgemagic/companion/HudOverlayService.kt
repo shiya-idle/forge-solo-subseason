@@ -850,9 +850,13 @@ class HudOverlayService : Service() {
     override fun onDestroy() {
         network.shutdownNow()
         pollingStarted.set(false)
-        (listOfNotNull(statusView, skillsView, reopenView, settingsView, layoutToolbar) + quickSkillButtons.values).forEach {
-            runCatching { windows.removeView(it) }
+        (listOfNotNull(
+            statusView, skillsView, reopenView, settingsView,
+            upgradeButton, menuButton, layoutToolbar
+        ) + quickSkillButtons.values.toList()).forEach { view ->
+            runCatching { windows.removeView(view) }
         }
+        quickSkillButtons.clear()
         statusView = null
         skillsView = null
         reopenView = null
