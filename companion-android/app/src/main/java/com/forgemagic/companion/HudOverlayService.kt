@@ -410,12 +410,7 @@ class HudOverlayService : Service() {
         val defaultSkillX = (resources.displayMetrics.widthPixels - dp(206)).coerceAtLeast(dp(8))
         val skillParams = addPositionedWindow(view, "skills", defaultSkillX, dp(8), 190)
         windows.addView(view, skillParams)
-        title.setOnTouchListener { _, event ->
-            if (!layoutEditMode) false else {
-                installDragHandle(title, view, "skills", skillParams)
-                title.dispatchTouchEvent(event)
-            }
-        }
+        installDragHandle(title, view, "skills", skillParams)
         view.alpha = 0f
         view.animate().alpha(1f).setDuration(180).start()
         renderCurrentTab(force = true)
