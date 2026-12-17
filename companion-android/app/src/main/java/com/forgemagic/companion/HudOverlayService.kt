@@ -39,6 +39,11 @@ class HudOverlayService : Service() {
     private var reopenView: View? = null
     private var settingsView: View? = null
     private var settingsParams: WindowManager.LayoutParams? = null
+    private var upgradeButton: View? = null
+    private var menuButton: View? = null
+    private var upgradeParams: WindowManager.LayoutParams? = null
+    private var menuParams: WindowManager.LayoutParams? = null
+    private var tabsView: LinearLayout? = null
     private var layoutToolbar: View? = null
     private var layoutEditMode = false
     private var selectedLayoutKey = "skills"
@@ -66,6 +71,7 @@ class HudOverlayService : Service() {
         showStatusPanel()
         showSkillsPanel()
         showSettingsButton()
+        showTopActions()
     }
 
     private fun createNotification() {
@@ -98,7 +104,11 @@ class HudOverlayService : Service() {
     private fun panel(title: String, accent: Int): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(2), dp(2), dp(2), dp(2))
-        background = null
+        background = GradientDrawable().apply {
+            setColor(Color.argb(218, 8, 12, 18))
+            cornerRadius = dp(8).toFloat()
+            setStroke(dp(1), Color.argb(155, 90, 110, 130))
+        }
         minimumWidth = dp(120)
         addView(TextView(this@HudOverlayService).apply {
             text = title
@@ -283,6 +293,44 @@ class HudOverlayService : Service() {
         installDragHandle(button, button, "settings", settingsParams!!)
     }
 
+    private fun showTopActions() {
+        fun addTopButton(label: String, key: String, defaultX: Int, action: () -> Unit): Pair<View, WindowManager.LayoutParams> {
+            val button = TextView(this).apply {
+                text = label
+                textSize = if (label.length > 2) 9f else 12f
+                gravity = Gravity.CENTER
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+                background = roundedBackground(Color.argb(215, 18, 25, 36), Color.rgb(88, 112, 142))
+                setOnClickListener { action() }
+            }
+            val p = addPositionedWindow(button, key, defaultX, dp(8), 46).apply {
+                height = dp(46)
+            }
+            windows.addView(button, p)
+            installDragHandle(button, button, key, p)
+            return button to p
+        }
+        val width = resources.displayMetrics.widthPixels
+        val upgrade = addTopButton("UP", "upgrade", (width - dp(108)).coerceAtLeast(0)) {
+            openPanelTab(TAB_UPGRADES)
+        }
+        upgradeButton = upgrade.first
+        upgradeParams = upgrade.second
+        val menu = addTopButton("MENU", "menu", (width - dp(54)).coerceAtLeast(0)) {
+            openPanelTab(TAB_MENU)
+        }
+        menuButton = menu.first
+        menuParams = menu.second
+    }
+
+    private fun openPanelTab(tab: String) {
+        if (skillsView == null) showSkillsPanel()
+        currentTab = tab
+        tabsView?.let { refreshTabStyles(it) }
+        renderCurrentTab(force = true)
+    }
+
     private fun toggleLayoutEditor() {
         layoutEditMode = !layoutEditMode
         settingsView?.background = roundedBackground(
@@ -345,6 +393,8 @@ class HudOverlayService : Service() {
             "reopen" -> reopenView
             "status" -> statusView
             "settings" -> settingsView
+            "upgrade" -> upgradeButton
+            "menu" -> menuButton
             else -> null
         } ?: return
         val old = target.layoutParams as? WindowManager.LayoutParams ?: return
@@ -389,6 +439,18 @@ class HudOverlayService : Service() {
             p.y = dp(8)
             windows.updateViewLayout(view, p)
             saveLayout("settings", p, view)
+        }
+        upgradeButton?.let { view ->
+            val p = upgradeParams ?: return@let
+            p.width = dp(46); p.height = dp(46)
+            p.x = (resources.displayMetrics.widthPixels - dp(108)).coerceAtLeast(0); p.y = dp(8)
+            windows.updateViewLayout(view, p); saveLayout("upgrade", p, view)
+        }
+        menuButton?.let { view ->
+            val p = menuParams ?: return@let
+            p.width = dp(46); p.height = dp(46)
+            p.x = (resources.displayMetrics.widthPixels - dp(54)).coerceAtLeast(0); p.y = dp(8)
+            windows.updateViewLayout(view, p); saveLayout("menu", p, view)
         }
         quickSkillsSignature = ""
         latestSnapshot?.let { renderQuickSkills(it) }
@@ -485,6 +547,7 @@ class HudOverlayService : Service() {
             setOnClickListener {
                 skillsView?.let { windows.removeView(it) }
                 skillsView = null
+                tabsView = null
                 showReopenChip()
             }
         }
@@ -498,6 +561,7 @@ class HudOverlayService : Service() {
         addTab(tabs, "SKILLS", TAB_SKILLS)
         addTab(tabs, "UPGRADES", TAB_UPGRADES)
         addTab(tabs, "MENU", TAB_MENU)
+        tabsView = tabs
         view.addView(tabs)
 
         val scroll = ScrollView(this).apply {
@@ -512,7 +576,7 @@ class HudOverlayService : Service() {
             LinearLayout.LayoutParams.MATCH_PARENT, availableScrollHeight))
         skillsView = view
         val defaultSkillX = (resources.displayMetrics.widthPixels - dp(206)).coerceAtLeast(dp(8))
-        val skillParams = addPositionedWindow(view, "skills", defaultSkillX, dp(8), 190)
+        val skillParams = addPositionedWindow(view, "skills", defaultSkillX, dp(60), 190)
         windows.addView(view, skillParams)
         installDragHandle(title, view, "skills", skillParams)
         view.alpha = 0f
@@ -781,6 +845,9 @@ class HudOverlayService : Service() {
         skillsView = null
         reopenView = null
         settingsView = null
+        upgradeButton = null
+        menuButton = null
+        tabsView = null
         layoutToolbar = null
         latestSnapshot = null
         super.onDestroy()
