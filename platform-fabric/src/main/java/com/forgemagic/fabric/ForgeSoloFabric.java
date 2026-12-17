@@ -692,12 +692,14 @@ public final class ForgeSoloFabric implements ModInitializer {
     }
     private void sendLegacyHud(ServerPlayer player) {
         if (BedrockCompatibility.isBedrockPlayer(player.getUUID())) {
-            String status = "§bFERN / STATUS\n"
+            ManaState manaState = skillRuntime.mana(player.getUUID());
+            double currentMana = manaState == null ? 100.0 : manaState.current();
+            double maximumMana = manaState == null ? 100.0 : manaState.maximum();
+            String status = "§bPLAYER / STATUS\n"
+                    + "§7CLASS §f" + classFor(player).name() + " §8• §7RANK §f" + adminPolicy.skillLevel(player) + "\n"
                     + "§cHP §f" + healthText(player) + " §c" + statusBar(player.getHealth(), player.getMaxHealth()) + "\n"
-                    + "§9MANA §f" + manaText(player) + " §9" + statusBar(
-                            skillRuntime.mana(player.getUUID()) == null ? 100.0 : skillRuntime.mana(player.getUUID()).current(),
-                            skillRuntime.mana(player.getUUID()) == null ? 100.0 : skillRuntime.mana(player.getUUID()).maximum()) + "\n"
-                    + "§bTHIRST §f" + String.format(java.util.Locale.ROOT, "%.0f/100", thirst.value(player.getUUID()))
+                    + "§9MP §f" + manaText(player) + " §9" + statusBar(currentMana, maximumMana) + "\n"
+                    + "§bTH §f" + String.format(java.util.Locale.ROOT, "%.0f/100", thirst.value(player.getUUID()))
                     + " §b" + statusBar(thirst.value(player.getUUID()), 100.0);
             player.sendSystemMessage(Component.literal(status), true);
             return;
