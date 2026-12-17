@@ -10,8 +10,8 @@
     ],
     "alpha": 0.94,
     "size": [
-      194,
-      76
+      212,
+      88
     ],
     "anchor_from": "bottom_left",
     "anchor_to": "bottom_left",
@@ -33,7 +33,7 @@
           "alpha": 1,
           "size": [
             3,
-            76
+            88
           ],
           "anchor_from": "top_left",
           "anchor_to": "top_left",
@@ -61,12 +61,12 @@
             5
           ],
           "size": [
-            178,
-            66
+            196,
+            76
           ],
           "max_size": [
-            178,
-            66
+            196,
+            76
           ],
           "text_alignment": "left",
           "layer": 102,
