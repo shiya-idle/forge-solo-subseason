@@ -40,6 +40,7 @@ final class CompanionHttpBridge implements AutoCloseable {
     private final Map<String, PairingCode> pairingCodes = new ConcurrentHashMap<>();
     private final Map<String, Session> sessions = new ConcurrentHashMap<>();
     private final Map<UUID, Long> lastActionAt = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastInputAt = new ConcurrentHashMap<>();
     private final AtomicInteger pairingAttempts = new AtomicInteger();
     private volatile long pairingWindowStart = System.currentTimeMillis();
 
@@ -64,6 +65,7 @@ final class CompanionHttpBridge implements AutoCloseable {
         sessions.entrySet().removeIf(entry -> entry.getValue().expiresAt() < now
                 || entry.getValue().playerId().equals(player.getUUID()));
         lastActionAt.remove(player.getUUID());
+        lastInputAt.remove(player.getUUID());
         pairingCodes.put(code, new PairingCode(player.getUUID(), expiry));
         ForgeSoloFabric.LOGGER.info("Companion pairing code issued; pendingCodes={}, expiresInSeconds=300",
                 pairingCodes.size());
@@ -74,6 +76,7 @@ final class CompanionHttpBridge implements AutoCloseable {
         pairingCodes.entrySet().removeIf(entry -> entry.getValue().playerId().equals(playerId));
         sessions.entrySet().removeIf(entry -> entry.getValue().playerId().equals(playerId));
         lastActionAt.remove(playerId);
+        lastInputAt.remove(playerId);
     }
 
     private void handlePair(HttpExchange exchange) throws IOException {
@@ -147,8 +150,6 @@ final class CompanionHttpBridge implements AutoCloseable {
         Session session = authenticate(exchange);
         if (session == null) { reply(exchange, 401, error("unauthorized")); return; }
         long now = System.currentTimeMillis();
-        Long previous = lastActionAt.put(session.playerId(), now);
-        if (previous != null && now - previous < 180) { reply(exchange, 429, error("action_rate_limited")); return; }
         JsonObject body = readJson(exchange);
         if (body == null || !body.has("action") || !body.has("target")
                 || !body.get("action").isJsonPrimitive() || !body.getAsJsonPrimitive("action").isString()
@@ -159,6 +160,14 @@ final class CompanionHttpBridge implements AutoCloseable {
         String target = body.getAsJsonPrimitive("target").getAsString();
         if (action.length() > 16 || target.length() > 160) {
             reply(exchange, 400, error("invalid_request")); return;
+        }
+        boolean continuousInput = action.equals("move") || action.equals("sprint") || action.equals("crouch");
+        if (continuousInput) {
+            Long previous = lastInputAt.put(session.playerId(), now);
+            if (previous != null && now - previous < 30) { reply(exchange, 429, error("input_rate_limited")); return; }
+        } else {
+            Long previous = lastActionAt.put(session.playerId(), now);
+            if (previous != null && now - previous < 180) { reply(exchange, 429, error("action_rate_limited")); return; }
         }
         try {
             boolean accepted = onServer(() -> {
