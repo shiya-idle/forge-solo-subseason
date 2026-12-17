@@ -153,17 +153,36 @@ class HudOverlayService : Service() {
         }
     }
 
+    private fun compactBar(parent: LinearLayout, color: Int) =
+        ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+            progressTintList = android.content.res.ColorStateList.valueOf(color)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.argb(150, 18, 24, 34))
+            parent.addView(this, LinearLayout.LayoutParams(dp(82), dp(5)).apply {
+                marginStart = dp(4)
+                marginEnd = dp(4)
+            })
+        }
+
     private fun showStatusPanel() {
-        val view = panel("PLAYER  /  STATUS", Color.rgb(76, 205, 255))
-        hpLine = line(view, "HP       -- / --", Color.rgb(255, 125, 137))
-        hpBar = bar(view, Color.rgb(255, 91, 112))
-        manaLine = line(view, "MANA  -- / --", Color.rgb(112, 185, 255))
-        manaBar = bar(view, Color.rgb(70, 155, 255))
-        thirstLine = line(view, "THIRST  -- / 100", Color.rgb(90, 220, 220))
-        thirstBar = bar(view, Color.rgb(50, 205, 210))
-        connectionLine = line(view, "SERVER  DISCONNECTED", Color.LTGRAY)
+        // Minimal, touch-through resource bars: no labels, numbers, or status text.
+        val view = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(5), dp(4), dp(5), dp(4))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(105, 8, 12, 18))
+                cornerRadius = dp(5).toFloat()
+            }
+        }
+        hpBar = compactBar(view, Color.rgb(255, 76, 94))
+        manaBar = compactBar(view, Color.rgb(64, 145, 255))
+        thirstBar = compactBar(view, Color.rgb(42, 205, 205))
         statusView = view
-        windows.addView(view, params(Gravity.BOTTOM or Gravity.START, touchable = false))
+        windows.addView(view, params(Gravity.TOP or Gravity.CENTER_HORIZONTAL, touchable = false).apply {
+            y = dp(5)
+        })
         view.alpha = 0f
         view.animate().alpha(1f).setDuration(180).start()
     }
