@@ -36,6 +36,8 @@ class HudOverlayService : Service() {
     private var skillsView: View? = null
     private var quickSkillsSignature = ""
     private val quickSkillButtons = mutableMapOf<String, TextView>()
+    private val gameplayControls = mutableMapOf<String, View>()
+    private val gameplayParams = mutableMapOf<String, WindowManager.LayoutParams>()
     private var reopenView: View? = null
     private var settingsView: View? = null
     private var settingsParams: WindowManager.LayoutParams? = null
@@ -72,6 +74,7 @@ class HudOverlayService : Service() {
         showSkillsPanel()
         showSettingsButton()
         showTopActions()
+        showGameplayControls()
     }
 
     private fun createNotification() {
@@ -275,6 +278,186 @@ class HudOverlayService : Service() {
         }
     }
 
+    private fun addGameplayButton(
+        key: String, label: String, defaultX: Int, defaultY: Int, sizeDp: Int, accent: Int
+    ): TextView {
+        val button = TextView(this).apply {
+            text = label
+            gravity = Gravity.CENTER
+            textSize = if (label.length > 4) 9f else 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.argb(225, 24, 32, 45))
+                setStroke(dp(2), accent)
+            }
+            contentDescription = label
+        }
+        val p = addPositionedWindow(button, key, defaultX, defaultY, sizeDp).apply {
+            height = width
+        }
+        windows.addView(button, p)
+        gameplayControls[key] = button
+        gameplayParams[key] = p
+        return button
+    }
+
+    private fun showGameplayControls() {
+        if (gameplayControls.isNotEmpty()) return
+        val screenWidth = resources.displayMetrics.widthPixels
+        val screenHeight = resources.displayMetrics.heightPixels
+        val bottom = screenHeight
+        val joystick = addGameplayButton(
+            "joystick", "MOVE", dp(16), (bottom - dp(184)).coerceAtLeast(dp(8)),
+            116, Color.rgb(77, 167, 255)
+        )
+        installGameplayTouch(joystick, "joystick", gameplayParams.getValue("joystick"),
+            onDown = { event ->
+                var strafe = 0.0
+                var forward = 0.0
+                fun update(e: MotionEvent) {
+                    val radius = (minOf(joystick.width, joystick.height) / 2f).coerceAtLeast(1f)
+                    val dx = ((e.x - radius) / radius).coerceIn(-1f, 1f)
+                    val dy = ((e.y - radius) / radius).coerceIn(-1f, 1f)
+                    val length = kotlin.math.sqrt(dx * dx + dy * dy)
+                    val scale = if (length > 1f) 1f / length else 1f
+                    strafe = (dx * scale).toDouble()
+                    forward = (-dy * scale).toDouble()
+                }
+                update(event)
+                var active = true
+                val heartbeat = object : Runnable {
+                    override fun run() {
+                        if (!active) return
+                        sendAction("move", "${"%.3f".format(java.util.Locale.ROOT, strafe)},${"%.3f".format(java.util.Locale.ROOT, forward)}")
+                        main.postDelayed(this, 220)
+                    }
+                }
+                sendAction("move", "${"%.3f".format(java.util.Locale.ROOT, strafe)},${"%.3f".format(java.util.Locale.ROOT, forward)}")
+                main.postDelayed(heartbeat, 220)
+                joystick.setTag(R.id.joystick_control_active, heartbeat)
+                joystick.setTag(R.id.joystick_control_state, { active = false; main.removeCallbacks(heartbeat) })
+            },
+            onMove = { event ->
+                val radius = (minOf(joystick.width, joystick.height) / 2f).coerceAtLeast(1f)
+                val dx = ((event.x - radius) / radius).coerceIn(-1f, 1f)
+                val dy = ((event.y - radius) / radius).coerceIn(-1f, 1f)
+                val length = kotlin.math.sqrt(dx * dx + dy * dy)
+                val scale = if (length > 1f) 1f / length else 1f
+                sendAction("move", "${"%.3f".format(java.util.Locale.ROOT, dx * scale)},${"%.3f".format(java.util.Locale.ROOT, -dy * scale)}")
+            },
+            onUp = {
+                @Suppress("UNCHECKED_CAST")
+                (joystick.getTag(R.id.joystick_control_state) as? (() -> Unit))?.invoke()
+                joystick.setTag(R.id.joystick_control_state, null)
+                joystick.setTag(R.id.joystick_control_active, null)
+                sendAction("move", "0,0")
+            }
+        )
+
+        val sprint = addGameplayButton(
+            "sprint", "RUN", dp(18), (bottom - dp(250)).coerceAtLeast(dp(8)),
+            52, Color.rgb(255, 190, 72)
+        )
+        installHoldControl(sprint, "sprint", gameplayParams.getValue("sprint"), "sprint")
+
+        val crouch = addGameplayButton(
+            "crouch", "SNEAK", dp(80), (bottom - dp(250)).coerceAtLeast(dp(8)),
+            52, Color.rgb(145, 190, 220)
+        )
+        installHoldControl(crouch, "crouch", gameplayParams.getValue("crouch"), "crouch")
+
+        val attack = addGameplayButton(
+            "attack", "ATK", (screenWidth - dp(184)).coerceAtLeast(0),
+            (bottom - dp(238)).coerceAtLeast(dp(8)), 58, Color.rgb(255, 88, 88)
+        )
+        attack.setOnClickListener { sendAction("attack", "target") }
+        installDragHandle(attack, attack, "attack", gameplayParams.getValue("attack"))
+
+        val mine = addGameplayButton(
+            "break", "MINE", (screenWidth - dp(116)).coerceAtLeast(0),
+            (bottom - dp(238)).coerceAtLeast(dp(8)), 58, Color.rgb(190, 190, 190)
+        )
+        mine.setOnClickListener { sendAction("break", "target") }
+        installDragHandle(mine, mine, "break", gameplayParams.getValue("break"))
+    }
+
+    private fun installHoldControl(
+        view: View, key: String, params: WindowManager.LayoutParams, action: String
+    ) {
+        var active = false
+        val heartbeat = object : Runnable {
+            override fun run() {
+                if (!active) return
+                sendAction(action, "1")
+                main.postDelayed(this, 240)
+            }
+        }
+        installGameplayTouch(
+            view, key, params,
+            onDown = {
+                active = true
+                sendAction(action, "1")
+                main.postDelayed(heartbeat, 240)
+            },
+            onMove = {},
+            onUp = {
+                active = false
+                main.removeCallbacks(heartbeat)
+                sendAction(action, "0")
+            }
+        )
+    }
+
+    private fun installGameplayTouch(
+        view: View,
+        key: String,
+        params: WindowManager.LayoutParams,
+        onDown: (MotionEvent) -> Unit,
+        onMove: (MotionEvent) -> Unit,
+        onUp: () -> Unit
+    ) {
+        var downX = 0f
+        var downY = 0f
+        var startX = 0
+        var startY = 0
+        view.setOnTouchListener { target, event ->
+            if (layoutEditMode) {
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        selectedLayoutKey = key
+                        downX = event.rawX
+                        downY = event.rawY
+                        startX = params.x
+                        startY = params.y
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        params.x = (startX + event.rawX - downX).toInt()
+                        params.y = (startY + event.rawY - downY).toInt()
+                        params.x = params.x.coerceIn(0, (resources.displayMetrics.widthPixels - target.width).coerceAtLeast(0))
+                        params.y = params.y.coerceIn(0, (resources.displayMetrics.heightPixels - target.height).coerceAtLeast(0))
+                        windows.updateViewLayout(target, params)
+                        true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        saveLayout(key, params, target)
+                        true
+                    }
+                    else -> true
+                }
+            } else {
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { onDown(event); true }
+                    MotionEvent.ACTION_MOVE -> { onMove(event); true }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { onUp(); true }
+                    else -> true
+                }
+            }
+        }
+    }
+
     private fun showSettingsButton() {
         if (settingsView != null) return
         val button = TextView(this).apply {
@@ -381,6 +564,16 @@ class HudOverlayService : Service() {
     }
 
     private fun resizeSelected(deltaDp: Int) {
+        gameplayControls[selectedLayoutKey]?.let { target ->
+            val p = gameplayParams[selectedLayoutKey] ?: return
+            val current = (p.width / resources.displayMetrics.density).toInt()
+            val next = (current + deltaDp).coerceIn(44, if (selectedLayoutKey == "joystick") 156 else 88)
+            p.width = dp(next)
+            p.height = dp(next)
+            windows.updateViewLayout(target, p)
+            saveLayout(selectedLayoutKey, p, target)
+            return
+        }
         if (selectedLayoutKey.matches(Regex("skill[1-3]"))) {
             val button = quickSkillButtons[selectedLayoutKey] ?: return
             val p = button.layoutParams as? WindowManager.LayoutParams ?: return
@@ -418,6 +611,9 @@ class HudOverlayService : Service() {
 
     private fun resetLayout() {
         layoutStore.reset()
+        gameplayControls.values.forEach { view -> runCatching { windows.removeView(view) } }
+        gameplayControls.clear()
+        gameplayParams.clear()
         skillsView?.let { view ->
             val p = view.layoutParams as WindowManager.LayoutParams
             p.width = dp(190)
@@ -462,6 +658,7 @@ class HudOverlayService : Service() {
             p.x = (resources.displayMetrics.widthPixels - dp(54)).coerceAtLeast(0); p.y = dp(8)
             windows.updateViewLayout(view, p); saveLayout("menu", p, view)
         }
+        showGameplayControls()
         quickSkillsSignature = ""
         latestSnapshot?.let { renderQuickSkills(it) }
         selectedLayoutKey = "skills"
@@ -853,10 +1050,12 @@ class HudOverlayService : Service() {
         (listOfNotNull(
             statusView, skillsView, reopenView, settingsView,
             upgradeButton, menuButton, layoutToolbar
-        ) + quickSkillButtons.values.toList()).forEach { view ->
+        ) + quickSkillButtons.values.toList() + gameplayControls.values.toList()).forEach { view ->
             runCatching { windows.removeView(view) }
         }
         quickSkillButtons.clear()
+        gameplayControls.clear()
+        gameplayParams.clear()
         statusView = null
         skillsView = null
         reopenView = null
