@@ -325,7 +325,11 @@ class HudOverlayService : Service() {
     }
 
     private fun openPanelTab(tab: String) {
-        if (skillsView == null) showSkillsPanel()
+        if (skillsView == null) {
+            reopenView?.let { runCatching { windows.removeView(it) } }
+            reopenView = null
+            showSkillsPanel()
+        }
         currentTab = tab
         tabsView?.let { refreshTabStyles(it) }
         renderCurrentTab(force = true)
