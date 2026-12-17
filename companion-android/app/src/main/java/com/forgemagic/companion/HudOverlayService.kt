@@ -85,8 +85,8 @@ class HudOverlayService : Service() {
 
     private fun panel(title: String, accent: Int): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(11), dp(9), dp(11), dp(9))
-        background = roundedBackground(Color.argb(178, 7, 17, 34), accent)
+        setPadding(dp(2), dp(2), dp(2), dp(2))
+        background = null
         minimumWidth = dp(166)
         addView(TextView(this@HudOverlayService).apply {
             text = title
@@ -96,6 +96,19 @@ class HudOverlayService : Service() {
             letterSpacing = 0.06f
         })
     }
+
+
+    private fun minecraftButtonBackground(): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(Color.rgb(58, 58, 58))
+            cornerRadius = 0f
+        }
+
+    private fun minecraftTabBackground(selected: Boolean): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(if (selected) Color.rgb(82, 82, 82) else Color.rgb(43, 43, 43))
+            cornerRadius = 0f
+        }
 
     private fun bar(parent: LinearLayout, color: Int): ProgressBar =
         ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -113,6 +126,7 @@ class HudOverlayService : Service() {
             text = value
             setTextColor(color)
             textSize = 11f
+            setShadowLayer(dp(2).toFloat(), 1f, 1f, Color.BLACK)
             setPadding(0, dp(5), 0, 0)
             parent.addView(this)
         }
@@ -162,9 +176,33 @@ class HudOverlayService : Service() {
         rankLine = line(view, "RANK  --")
         upgradeLine = line(view, "UPGRADE POINTS  --", Color.rgb(255, 205, 112))
 
+        val title = view.getChildAt(0) as TextView
+        view.removeViewAt(0)
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(title, LinearLayout.LayoutParams(0, dp(38), 1f))
+        }
+        val close = TextView(this).apply {
+            text = "×"
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            textSize = 23f
+            minWidth = dp(44)
+            minHeight = dp(44)
+            background = minecraftButtonBackground()
+            setOnClickListener {
+                skillsView?.let { windows.removeView(it) }
+                skillsView = null
+                showReopenChip()
+            }
+        }
+        header.addView(close, LinearLayout.LayoutParams(dp(44), dp(44)))
+        view.addView(header, 0)
+
         val tabs = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(7), 0, dp(5))
+            setPadding(0, dp(3), 0, dp(3))
         }
         addTab(tabs, "SKILLS", TAB_SKILLS)
         addTab(tabs, "UPGRADES", TAB_UPGRADES)
@@ -177,22 +215,12 @@ class HudOverlayService : Service() {
         }
         contentHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(contentHost)
+        val availableScrollHeight = (resources.displayMetrics.heightPixels - dp(150))
+            .coerceAtLeast(dp(100)).coerceAtMost(dp(220))
         view.addView(scroll, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(220)))
-        val close = TextView(this).apply {
-            text = "×  CLOSE"
-            setTextColor(Color.rgb(255, 205, 112))
-            textSize = 11f
-            setPadding(0, dp(8), 0, 0)
-            setOnClickListener {
-                skillsView?.let { windows.removeView(it) }
-                skillsView = null
-                showReopenChip()
-            }
-        }
-        view.addView(close)
+            LinearLayout.LayoutParams.MATCH_PARENT, availableScrollHeight))
         skillsView = view
-        windows.addView(view, params(Gravity.END or Gravity.CENTER_VERTICAL))
+        windows.addView(view, params(Gravity.TOP or Gravity.END).apply { y = dp(8); x = dp(8) })
         view.alpha = 0f
         view.animate().alpha(1f).setDuration(180).start()
         renderCurrentTab(force = true)
@@ -206,9 +234,7 @@ class HudOverlayService : Service() {
             gravity = Gravity.CENTER
             setTextColor(if (currentTab == tab) Color.rgb(112, 205, 255) else Color.LTGRAY)
             setPadding(dp(5), dp(7), dp(5), dp(7))
-            background = roundedBackground(
-                if (currentTab == tab) Color.argb(120, 25, 68, 105) else Color.argb(70, 20, 35, 54),
-                if (currentTab == tab) Color.rgb(58, 139, 205) else Color.argb(70, 120, 150, 180))
+            background = minecraftTabBackground(currentTab == tab)
             setOnClickListener {
                 currentTab = tab
                 refreshTabStyles(parent)
@@ -230,9 +256,7 @@ class HudOverlayService : Service() {
             }
             val selected = currentTab == tab
             child.setTextColor(if (selected) Color.rgb(112, 205, 255) else Color.LTGRAY)
-            child.background = roundedBackground(
-                if (selected) Color.argb(120, 25, 68, 105) else Color.argb(70, 20, 35, 54),
-                if (selected) Color.rgb(58, 139, 205) else Color.argb(70, 120, 150, 180))
+            child.background = minecraftTabBackground(selected)
         }
     }
 
@@ -244,7 +268,7 @@ class HudOverlayService : Service() {
             gravity = Gravity.CENTER_VERTICAL
             minHeight = dp(36)
             setPadding(dp(9), 0, dp(9), 0)
-            background = roundedBackground(Color.argb(145, 16, 43, 70), Color.argb(110, 75, 140, 190))
+            background = minecraftButtonBackground()
             setOnClickListener { sendAction(action, target) }
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(38)).apply {
             topMargin = dp(3)
@@ -287,7 +311,7 @@ class HudOverlayService : Service() {
                     setTextColor(Color.rgb(175, 218, 255))
                     textSize = 10f
                     setPadding(dp(8), dp(7), dp(8), dp(7))
-                    background = roundedBackground(Color.argb(120, 13, 34, 57), Color.argb(75, 67, 123, 166))
+                    background = minecraftButtonBackground()
                     setOnClickListener { sendAction("cast", id) }
                 }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                     topMargin = dp(3)
@@ -344,7 +368,7 @@ class HudOverlayService : Service() {
             setTextColor(Color.WHITE)
             textSize = 10f
             setPadding(dp(12), dp(9), dp(12), dp(9))
-            background = roundedBackground(Color.argb(175, 17, 65, 105), Color.rgb(76, 170, 230))
+            background = minecraftButtonBackground()
             setOnClickListener {
                 reopenView?.let { windows.removeView(it) }
                 reopenView = null
