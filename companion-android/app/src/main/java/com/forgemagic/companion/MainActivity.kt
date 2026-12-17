@@ -268,7 +268,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         // Re-authentication is required whenever the activity returns to the foreground.
-        if (SecureTokenStore.load(this) != null && actions.isInitialized && actions.visibility == View.VISIBLE) {
+        if (SecureTokenStore.load(this) != null && this::actions.isInitialized && actions.visibility == View.VISIBLE) {
             actions.visibility = View.GONE
             authenticateBiometric { actions.visibility = View.VISIBLE }
         }
