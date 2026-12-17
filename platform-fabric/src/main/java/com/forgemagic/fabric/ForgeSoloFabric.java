@@ -672,7 +672,37 @@ public final class ForgeSoloFabric implements ModInitializer {
         if (showResultPanel) showPanel(player);
         return 1;
     }
-    private void panelAction(ServerPlayer player, String action) { if (action.startsWith("cast:")) cast(player, action.substring(5)); else if (action.startsWith("upgrade:")) upgrade(player, action.substring(8)); }
+    private void panelAction(ServerPlayer player, String action) {
+        if (action.startsWith("cast:")) {
+            cast(player, action.substring(5));
+        } else if (action.startsWith("upgrade:")) {
+            upgrade(player, action.substring(8), false);
+            showUpgradePanel(player);
+        } else if (action.equals("open:skills")) {
+            showPanel(player);
+        } else if (action.equals("open:upgrades")) {
+            showUpgradePanel(player);
+        } else if (action.equals("open:menu")) {
+            BedrockFormService.showMenuPanel(player, next -> panelAction(player, next));
+        } else if (action.startsWith("command:")) {
+            runBedrockMenuCommand(player, action.substring(8));
+        }
+    }
+    private void showUpgradePanel(ServerPlayer player) {
+        BedrockFormService.showUpgradePanel(player, progression.upgradePoints(player.getUUID()),
+                progression.cooldownReduction(player.getUUID()), progression.manaUsageReduction(player.getUUID()),
+                progression.strengthEnhancement(player.getUUID()), action -> panelAction(player, action));
+    }
+    private void runBedrockMenuCommand(ServerPlayer player, String command) {
+        if (!java.util.Set.of("waypoints", "quests", "arcana", "class", "fern", "fern return",
+                "leaderboard", "fern music", "craftsman").contains(command)) {
+            player.sendSystemMessage(Component.literal("§cThat menu action is not available."));
+            return;
+        }
+        MinecraftServer server = player.level().getServer();
+        if (server != null) server.execute(() ->
+                server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "/" + command));
+    }
     private String upgradeSummary(ServerPlayer player) { return "points=" + progression.upgradePoints(player.getUUID()) + " · CDR=" + String.format(java.util.Locale.ROOT, "%.3f", progression.cooldownReduction(player.getUUID())) + " · MU=" + String.format(java.util.Locale.ROOT, "%.3f", progression.manaUsageReduction(player.getUUID())) + " · Strength=" + String.format(java.util.Locale.ROOT, "%.3f", progression.strengthEnhancement(player.getUUID())); }
     private void showUpgradeLines(ServerPlayer player) {
         player.sendSystemMessage(Component.literal("§d§lUPGRADES §8— §fPoints: " + progression.upgradePoints(player.getUUID())));
