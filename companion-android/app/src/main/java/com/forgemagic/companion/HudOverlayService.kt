@@ -419,9 +419,9 @@ class HudOverlayService : Service() {
         }
         reopenView?.let { view ->
             val p = view.layoutParams as WindowManager.LayoutParams
-            p.width = WindowManager.LayoutParams.WRAP_CONTENT
-            p.x = dp(8)
-            p.y = dp(8)
+            p.width = dp(92)
+            p.x = (resources.displayMetrics.widthPixels - dp(100)).coerceAtLeast(0)
+            p.y = ((resources.displayMetrics.heightPixels - dp(40)) / 2).coerceAtLeast(0)
             windows.updateViewLayout(view, p)
         }
         statusView?.let { view ->
@@ -735,8 +735,10 @@ class HudOverlayService : Service() {
             }
         }
         reopenView = chip
-        val chipParams = addPositionedWindow(chip, "reopen", dp(8), dp(8), 92)
-        chipParams.width = WindowManager.LayoutParams.WRAP_CONTENT
+        val reopenX = (resources.displayMetrics.widthPixels - dp(100)).coerceAtLeast(0)
+        val reopenY = ((resources.displayMetrics.heightPixels - dp(40)) / 2).coerceAtLeast(0)
+        val chipParams = addPositionedWindow(chip, "reopen", reopenX, reopenY, 92)
+        chipParams.width = dp(92)
         windows.addView(chip, chipParams)
         installDragHandle(chip, chip, "reopen", chipParams)
     }
