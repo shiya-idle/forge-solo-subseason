@@ -65,6 +65,8 @@ final class CompanionHttpBridge implements AutoCloseable {
                 || entry.getValue().playerId().equals(player.getUUID()));
         lastActionAt.remove(player.getUUID());
         pairingCodes.put(code, new PairingCode(player.getUUID(), expiry));
+        ForgeSoloFabric.LOGGER.info("Companion pairing code issued; pendingCodes={}, expiresInSeconds=300",
+                pairingCodes.size());
         return code;
     }
 
@@ -77,7 +79,6 @@ final class CompanionHttpBridge implements AutoCloseable {
     private void handlePair(HttpExchange exchange) throws IOException {
         if (!"POST".equals(exchange.getRequestMethod())) { reply(exchange, 405, error("method_not_allowed")); return; }
         if (!allowPairAttempt()) { reply(exchange, 429, error("pair_rate_limited")); return; }
-        pairingCodes.entrySet().removeIf(entry -> entry.getValue().expiresAt() < System.currentTimeMillis());
         JsonObject body = readJson(exchange);
         if (body == null || !body.has("code") || !body.get("code").isJsonPrimitive()
                 || !body.getAsJsonPrimitive("code").isString()) {
@@ -85,10 +86,22 @@ final class CompanionHttpBridge implements AutoCloseable {
         }
         String code = body.get("code").getAsString().trim().toUpperCase(java.util.Locale.ROOT);
         if (!code.matches("[A-HJ-NP-Z2-9]{8}")) { reply(exchange, 400, error("invalid_request")); return; }
-        PairingCode pending = pairingCodes.remove(code);
-        if (pending == null || pending.expiresAt() < System.currentTimeMillis()) {
+        PairingCode pending = pairingCodes.get(code);
+        if (pending == null) {
+            ForgeSoloFabric.LOGGER.warn("Companion pairing rejected: code not found (unknown, replaced, or already used); pendingCodes={}",
+                    pairingCodes.size());
             reply(exchange, 401, error("invalid_or_expired_pairing_code")); return;
         }
+        if (pending.expiresAt() < System.currentTimeMillis()) {
+            pairingCodes.remove(code, pending);
+            ForgeSoloFabric.LOGGER.warn("Companion pairing rejected: code expired");
+            reply(exchange, 401, error("invalid_or_expired_pairing_code")); return;
+        }
+        if (!pairingCodes.remove(code, pending)) {
+            ForgeSoloFabric.LOGGER.warn("Companion pairing rejected: code was consumed by another request");
+            reply(exchange, 401, error("invalid_or_expired_pairing_code")); return;
+        }
+        ForgeSoloFabric.LOGGER.info("Companion pairing accepted");
         String token = randomToken(32);
         sessions.put(token, new Session(pending.playerId(), System.currentTimeMillis() + TOKEN_TTL_MS));
         JsonObject result = new JsonObject();
