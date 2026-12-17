@@ -120,14 +120,16 @@ public final class BedrockFormService {
             invokeFluent(builder, "title", String.class, title);
             invokeFluent(builder, "content", String.class, content);
 
-            Method buttonMethod = findMethod(builder.getClass(), "button", String.class, Consumer.class);
-            if (buttonMethod == null) {
+            Method buttonMethod = findSingleArgumentMethod(builder.getClass(), "button", String.class);
+            Method validResultHandler = findConsumerMethod(builder.getClass(), "validResultHandler");
+            if (buttonMethod == null || validResultHandler == null) {
                 String available = java.util.Arrays.stream(builder.getClass().getMethods())
-                        .filter(method -> method.getName().equals("button"))
+                        .filter(method -> method.getName().equals("button")
+                                || method.getName().equals("validResultHandler"))
                         .map(Method::toGenericString)
                         .collect(Collectors.joining(" | "));
                 ForgeSoloFabric.LOGGER.warn(
-                        "Bedrock form unavailable: no compatible Cumulus button callback on {}. Available button methods: {}",
+                        "Bedrock form unavailable: Cumulus SimpleForm builder is missing a plain button or form-level result handler on {}. Available methods: {}",
                         builder.getClass().getName(), available.isBlank() ? "<none>" : available);
                 return false;
             }
@@ -142,27 +144,35 @@ public final class BedrockFormService {
                 // Older or partial Cumulus integrations still get usable text buttons.
             }
 
-            for (int index = 0; index < labels.size(); index++) {
-                final int selected = index;
-                Consumer<Object> callback = response -> {
+            Consumer<Object> responseHandler = response -> {
+                try {
+                    Object selectedValue = response.getClass().getMethod("clickedButtonId").invoke(response);
+                    if (!(selectedValue instanceof Number selectedNumber)) {
+                        ForgeSoloFabric.LOGGER.warn("Cumulus returned a non-numeric button id for UUID {}",
+                                player.getUUID());
+                        return;
+                    }
+                    int selected = selectedNumber.intValue();
+                    if (selected < 0 || selected >= labels.size()) return;
                     var server = player.level().getServer();
-                    if (server != null) server.execute(() -> {
-                        if (selected == labels.size() - 1 && "× Close panel".equals(labels.get(selected))) {
-                            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§7Skill panel closed."));
-                            return;
-                        }
-                        onSelect.accept(selected);
-                    });
-                };
+                    if (server != null) server.execute(() -> onSelect.accept(selected));
+                } catch (ReflectiveOperationException | RuntimeException callbackFailure) {
+                    ForgeSoloFabric.LOGGER.warn("Could not handle Bedrock form response for UUID {}",
+                            player.getUUID(), callbackFailure);
+                }
+            };
+            validResultHandler.invoke(builder, responseHandler);
+
+            for (int index = 0; index < labels.size(); index++) {
                 String imagePath = index < images.size() ? images.get(index) : "";
                 if (imageButtonMethod != null && pathType != null && imagePath != null && !imagePath.isBlank()) {
                     try {
-                        imageButtonMethod.invoke(builder, labels.get(index), pathType, imagePath, callback);
+                        imageButtonMethod.invoke(builder, labels.get(index), pathType, imagePath);
                     } catch (ReflectiveOperationException | RuntimeException imageFailure) {
-                        buttonMethod.invoke(builder, labels.get(index), callback);
+                        buttonMethod.invoke(builder, labels.get(index));
                     }
                 } else {
-                    buttonMethod.invoke(builder, labels.get(index), callback);
+                    buttonMethod.invoke(builder, labels.get(index));
                 }
             }
 
@@ -239,11 +249,20 @@ public final class BedrockFormService {
         method.invoke(target, value);
     }
 
-    private static Method findMethod(Class<?> type, String name, Class<?> first, Class<?> second) {
+    private static Method findSingleArgumentMethod(Class<?> type, String name, Class<?> parameter) {
         for (Method method : type.getMethods()) {
             Class<?>[] parameters = method.getParameterTypes();
-            if (method.getName().equals(name) && parameters.length == 2
-                    && parameters[0] == first && Consumer.class.isAssignableFrom(parameters[1])) {
+            if (method.getName().equals(name) && parameters.length == 1 && parameters[0] == parameter) {
+                return method;
+            }
+        }
+        return null;
+    }
+
+    private static Method findConsumerMethod(Class<?> type, String name) {
+        for (Method method : type.getMethods()) {
+            Class<?>[] parameters = method.getParameterTypes();
+            if (method.getName().equals(name) && parameters.length == 1 && parameters[0] == Consumer.class) {
                 return method;
             }
         }
@@ -253,9 +272,9 @@ public final class BedrockFormService {
     private static Method findImageButtonMethod(Class<?> type, Class<?> imageTypeClass) {
         for (Method method : type.getMethods()) {
             Class<?>[] parameters = method.getParameterTypes();
-            if (method.getName().equals("button") && parameters.length == 4
+            if (method.getName().equals("button") && parameters.length == 3
                     && parameters[0] == String.class && parameters[1] == imageTypeClass
-                    && parameters[2] == String.class && Consumer.class.isAssignableFrom(parameters[3])) {
+                    && parameters[2] == String.class) {
                 return method;
             }
         }
