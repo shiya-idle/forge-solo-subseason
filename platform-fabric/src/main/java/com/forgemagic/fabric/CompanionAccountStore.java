@@ -22,7 +22,7 @@ final class CompanionAccountStore implements AutoCloseable {
     private final String jdbcUrl;
     private final SecureRandom random = new SecureRandom();
 
-    CompanionAccountStore(java.nio.file.Path databaseFile) throws SQLException, java.io.IOException {
+    CompanionAccountStore(java.nio.file.Path databaseFile) throws Exception {
         java.nio.file.Files.createDirectories(databaseFile.toAbsolutePath().getParent());
         restrictPermissions(databaseFile.toAbsolutePath().getParent(), "rwx------");
         Class.forName("org.sqlite.JDBC");
