@@ -31,6 +31,7 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.resources.Identifier;
@@ -823,6 +824,7 @@ public final class ForgeSoloFabric implements ModInitializer {
         Vec3 current = player.getDeltaMovement();
         double speed = player.isSprinting() ? 0.145 : 0.105;
         player.setDeltaMovement(x * speed, current.y, z * speed);
+        player.connection.send(new ClientboundSetEntityMotionPacket(player));
         return true;
     }
 
