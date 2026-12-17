@@ -14,6 +14,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
@@ -33,6 +34,11 @@ class HudOverlayService : Service() {
     private var statusView: View? = null
     private var skillsView: View? = null
     private var reopenView: View? = null
+    private var settingsView: View? = null
+    private var layoutToolbar: View? = null
+    private var layoutEditMode = false
+    private var selectedLayoutKey = "skills"
+    private lateinit var layoutStore: HudLayoutStore
     private lateinit var hpLine: TextView
     private lateinit var manaLine: TextView
     private lateinit var thirstLine: TextView
@@ -52,8 +58,10 @@ class HudOverlayService : Service() {
         super.onCreate()
         createNotification()
         windows = getSystemService(WINDOW_SERVICE) as WindowManager
+        layoutStore = HudLayoutStore(this)
         showStatusPanel()
         showSkillsPanel()
+        showSettingsButton()
     }
 
     private fun createNotification() {
@@ -193,6 +201,160 @@ class HudOverlayService : Service() {
         view.animate().alpha(1f).setDuration(180).start()
     }
 
+    private fun showSettingsButton() {
+        if (settingsView != null) return
+        val button = TextView(this).apply {
+            text = "⚙"
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = roundedBackground(Color.argb(205, 22, 28, 38), Color.rgb(90, 110, 130))
+            setOnClickListener { toggleLayoutEditor() }
+        }
+        settingsView = button
+        windows.addView(button, params(Gravity.TOP or Gravity.LEFT).apply {
+            x = dp(8)
+            y = dp(8)
+            width = dp(46)
+            height = dp(46)
+        })
+    }
+
+    private fun toggleLayoutEditor() {
+        layoutEditMode = !layoutEditMode
+        settingsView?.background = roundedBackground(
+            if (layoutEditMode) Color.rgb(34, 93, 135) else Color.argb(205, 22, 28, 38),
+            if (layoutEditMode) Color.rgb(120, 210, 255) else Color.rgb(90, 110, 130)
+        )
+        if (layoutEditMode) showLayoutToolbar()
+        else {
+            layoutToolbar?.let { runCatching { windows.removeView(it) } }
+            layoutToolbar = null
+        }
+    }
+
+    private fun showLayoutToolbar() {
+        if (layoutToolbar != null) return
+        val toolbar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(5), dp(4), dp(5), dp(4))
+            background = roundedBackground(Color.argb(225, 12, 18, 27), Color.rgb(90, 110, 130))
+        }
+        fun tool(label: String, action: () -> Unit) {
+            toolbar.addView(TextView(this).apply {
+                text = label
+                gravity = Gravity.CENTER
+                textSize = 11f
+                setTextColor(Color.WHITE)
+                minWidth = dp(42)
+                minHeight = dp(38)
+                setOnClickListener { action() }
+            })
+        }
+        tool("−") { resizeSelected(-12) }
+        tool("+") { resizeSelected(12) }
+        tool("SAVE") { toggleLayoutEditor() }
+        tool("RESET") { resetLayout() }
+        layoutToolbar = toolbar
+        windows.addView(toolbar, params(Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { y = dp(54) })
+    }
+
+    private fun resizeSelected(deltaDp: Int) {
+        val target = when (selectedLayoutKey) {
+            "skills" -> skillsView
+            "reopen" -> reopenView
+            else -> null
+        } ?: return
+        val old = target.layoutParams as? WindowManager.LayoutParams ?: return
+        val current = if (old.width > 0) (old.width / resources.displayMetrics.density).toInt() else 190
+        old.width = dp((current + deltaDp).coerceIn(120, 360))
+        windows.updateViewLayout(target, old)
+        saveLayout(selectedLayoutKey, old, target)
+    }
+
+    private fun resetLayout() {
+        layoutStore.reset()
+        skillsView?.let { view ->
+            val p = view.layoutParams as WindowManager.LayoutParams
+            p.width = dp(190)
+            p.x = (resources.displayMetrics.widthPixels - dp(206)).coerceAtLeast(dp(8))
+            p.y = dp(8)
+            windows.updateViewLayout(view, p)
+            saveLayout("skills", p, view)
+        }
+        reopenView?.let { view ->
+            val p = view.layoutParams as WindowManager.LayoutParams
+            p.width = WindowManager.LayoutParams.WRAP_CONTENT
+            p.x = dp(8)
+            p.y = dp(8)
+            windows.updateViewLayout(view, p)
+        }
+        selectedLayoutKey = "skills"
+    }
+
+    private fun saveLayout(key: String, p: WindowManager.LayoutParams, view: View) {
+        val maxX = (resources.displayMetrics.widthPixels - view.width).coerceAtLeast(1)
+        val maxY = (resources.displayMetrics.heightPixels - view.height).coerceAtLeast(1)
+        val widthDp = if (p.width > 0) (p.width / resources.displayMetrics.density).toInt() else 190
+        layoutStore.save(key, HudLayoutStore.Item(
+            (p.x.toFloat() / maxX).coerceIn(0f, 1f),
+            (p.y.toFloat() / maxY).coerceIn(0f, 1f),
+            widthDp
+        ))
+    }
+
+    private fun installDragHandle(handle: View, target: View, key: String, p: WindowManager.LayoutParams) {
+        var downX = 0f
+        var downY = 0f
+        var startX = 0
+        var startY = 0
+        handle.setOnTouchListener { _, event ->
+            if (!layoutEditMode) return@setOnTouchListener false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    selectedLayoutKey = key
+                    downX = event.rawX
+                    downY = event.rawY
+                    startX = p.x
+                    startY = p.y
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    p.x = (startX + event.rawX - downX).toInt()
+                    p.y = (startY + event.rawY - downY).toInt()
+                    val maxX = (resources.displayMetrics.widthPixels - target.width).coerceAtLeast(0)
+                    val maxY = (resources.displayMetrics.heightPixels - target.height).coerceAtLeast(0)
+                    p.x = p.x.coerceIn(0, maxX)
+                    p.y = p.y.coerceIn(0, maxY)
+                    windows.updateViewLayout(target, p)
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    saveLayout(key, p, target)
+                    true
+                }
+                else -> true
+            }
+        }
+    }
+
+    private fun addPositionedWindow(view: View, key: String, defaultX: Int, defaultY: Int, defaultWidthDp: Int): WindowManager.LayoutParams {
+        val item = layoutStore.load(
+            key,
+            defaultX.toFloat() / resources.displayMetrics.widthPixels.coerceAtLeast(1),
+            defaultY.toFloat() / resources.displayMetrics.heightPixels.coerceAtLeast(1),
+            defaultWidthDp
+        )
+        val width = dp(item.widthDp)
+        val p = params(Gravity.TOP or Gravity.LEFT).apply {
+            this.width = width
+            x = (item.x * (resources.displayMetrics.widthPixels - width).coerceAtLeast(0)).toInt()
+            y = (item.y * (resources.displayMetrics.heightPixels - dp(100)).coerceAtLeast(0)).toInt()
+        }
+        return p
+    }
+
     private fun showSkillsPanel() {
         if (skillsView != null) return
         currentTab = TAB_SKILLS
@@ -245,7 +407,15 @@ class HudOverlayService : Service() {
         view.addView(scroll, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, availableScrollHeight))
         skillsView = view
-        windows.addView(view, params(Gravity.TOP or Gravity.END).apply { y = dp(8); x = dp(8) })
+        val defaultSkillX = (resources.displayMetrics.widthPixels - dp(206)).coerceAtLeast(dp(8))
+        val skillParams = addPositionedWindow(view, "skills", defaultSkillX, dp(8), 190)
+        windows.addView(view, skillParams)
+        title.setOnTouchListener { _, event ->
+            if (!layoutEditMode) false else {
+                installDragHandle(title, view, "skills", skillParams)
+                title.dispatchTouchEvent(event)
+            }
+        }
         view.alpha = 0f
         view.animate().alpha(1f).setDuration(180).start()
         renderCurrentTab(force = true)
@@ -401,7 +571,10 @@ class HudOverlayService : Service() {
             }
         }
         reopenView = chip
-        windows.addView(chip, params(Gravity.END or Gravity.CENTER_VERTICAL))
+        val chipParams = addPositionedWindow(chip, "reopen", dp(8), dp(8), 92)
+        chipParams.width = WindowManager.LayoutParams.WRAP_CONTENT
+        windows.addView(chip, chipParams)
+        installDragHandle(chip, chip, "reopen", chipParams)
     }
 
     private fun startPolling() {
@@ -501,12 +674,14 @@ class HudOverlayService : Service() {
     override fun onDestroy() {
         network.shutdownNow()
         pollingStarted.set(false)
-        listOfNotNull(statusView, skillsView, reopenView).forEach {
+        listOfNotNull(statusView, skillsView, reopenView, settingsView, layoutToolbar).forEach {
             runCatching { windows.removeView(it) }
         }
         statusView = null
         skillsView = null
         reopenView = null
+        settingsView = null
+        layoutToolbar = null
         latestSnapshot = null
         super.onDestroy()
     }
