@@ -38,6 +38,10 @@ class HudOverlayService : Service() {
     private val quickSkillButtons = mutableMapOf<String, TextView>()
     private val gameplayControls = mutableMapOf<String, View>()
     private val gameplayParams = mutableMapOf<String, WindowManager.LayoutParams>()
+    private var joystickActive = false
+    private var joystickStrafe = 0.0
+    private var joystickForward = 0.0
+    private var joystickHeartbeat: Runnable? = null
     private var reopenView: View? = null
     private var settingsView: View? = null
     private var settingsParams: WindowManager.LayoutParams? = null
@@ -314,46 +318,16 @@ class HudOverlayService : Service() {
         )
         installGameplayTouch(joystick, "joystick", gameplayParams.getValue("joystick"),
             onDown = { event ->
-                var strafe = 0.0
-                var forward = 0.0
-                fun update(e: MotionEvent) {
-                    val radius = (minOf(joystick.width, joystick.height) / 2f).coerceAtLeast(1f)
-                    val dx = ((e.x - radius) / radius).coerceIn(-1f, 1f)
-                    val dy = ((e.y - radius) / radius).coerceIn(-1f, 1f)
-                    val length = kotlin.math.sqrt(dx * dx + dy * dy)
-                    val scale = if (length > 1f) 1f / length else 1f
-                    strafe = (dx * scale).toDouble()
-                    forward = (-dy * scale).toDouble()
-                }
-                update(event)
-                var active = true
-                val heartbeat = object : Runnable {
-                    override fun run() {
-                        if (!active) return
-                        sendAction("move", "${"%.3f".format(java.util.Locale.ROOT, strafe)},${"%.3f".format(java.util.Locale.ROOT, forward)}")
-                        main.postDelayed(this, 220)
-                    }
-                }
-                sendAction("move", "${"%.3f".format(java.util.Locale.ROOT, strafe)},${"%.3f".format(java.util.Locale.ROOT, forward)}")
-                main.postDelayed(heartbeat, 220)
-                joystick.setTag(R.id.joystick_control_active, heartbeat)
-                joystick.setTag(R.id.joystick_control_state, { active = false; main.removeCallbacks(heartbeat) })
+                joystickActive = true
+                updateJoystickAxis(joystick, event)
+                sendJoystickInput()
+                startJoystickHeartbeat()
             },
             onMove = { event ->
-                val radius = (minOf(joystick.width, joystick.height) / 2f).coerceAtLeast(1f)
-                val dx = ((event.x - radius) / radius).coerceIn(-1f, 1f)
-                val dy = ((event.y - radius) / radius).coerceIn(-1f, 1f)
-                val length = kotlin.math.sqrt(dx * dx + dy * dy)
-                val scale = if (length > 1f) 1f / length else 1f
-                sendAction("move", "${"%.3f".format(java.util.Locale.ROOT, dx * scale)},${"%.3f".format(java.util.Locale.ROOT, -dy * scale)}")
+                updateJoystickAxis(joystick, event)
+                sendJoystickInput()
             },
-            onUp = {
-                @Suppress("UNCHECKED_CAST")
-                (joystick.getTag(R.id.joystick_control_state) as? (() -> Unit))?.invoke()
-                joystick.setTag(R.id.joystick_control_state, null)
-                joystick.setTag(R.id.joystick_control_active, null)
-                sendAction("move", "0,0")
-            }
+            onUp = { stopJoystickInput() }
         )
 
         val sprint = addGameplayButton(
@@ -381,6 +355,46 @@ class HudOverlayService : Service() {
         )
         mine.setOnClickListener { sendAction("break", "target") }
         installDragHandle(mine, mine, "break", gameplayParams.getValue("break"))
+    }
+
+    private fun updateJoystickAxis(view: View, event: MotionEvent) {
+        val radius = (minOf(view.width, view.height) / 2f).coerceAtLeast(1f)
+        val dx = ((event.x - radius) / radius).coerceIn(-1f, 1f)
+        val dy = ((event.y - radius) / radius).coerceIn(-1f, 1f)
+        val length = kotlin.math.sqrt(dx * dx + dy * dy)
+        val scale = if (length > 1f) 1f / length else 1f
+        joystickStrafe = (dx * scale).toDouble()
+        joystickForward = (-dy * scale).toDouble()
+    }
+
+    private fun sendJoystickInput() {
+        val strafe = "%.3f".format(java.util.Locale.ROOT, joystickStrafe)
+        val forward = "%.3f".format(java.util.Locale.ROOT, joystickForward)
+        sendAction("move", "$strafe,$forward")
+    }
+
+    private fun startJoystickHeartbeat() {
+        if (joystickHeartbeat != null) return
+        joystickHeartbeat = object : Runnable {
+            override fun run() {
+                if (!joystickActive) {
+                    joystickHeartbeat = null
+                    return
+                }
+                sendJoystickInput()
+                main.postDelayed(this, 220)
+            }
+        }
+        main.postDelayed(joystickHeartbeat!!, 220)
+    }
+
+    private fun stopJoystickInput() {
+        joystickActive = false
+        joystickHeartbeat?.let { main.removeCallbacks(it) }
+        joystickHeartbeat = null
+        joystickStrafe = 0.0
+        joystickForward = 0.0
+        sendAction("move", "0,0")
     }
 
     private fun installHoldControl(
@@ -614,6 +628,7 @@ class HudOverlayService : Service() {
         gameplayControls.values.forEach { view -> runCatching { windows.removeView(view) } }
         gameplayControls.clear()
         gameplayParams.clear()
+        stopJoystickInput()
         skillsView?.let { view ->
             val p = view.layoutParams as WindowManager.LayoutParams
             p.width = dp(190)
@@ -1056,6 +1071,7 @@ class HudOverlayService : Service() {
         quickSkillButtons.clear()
         gameplayControls.clear()
         gameplayParams.clear()
+        stopJoystickInput()
         statusView = null
         skillsView = null
         reopenView = null
