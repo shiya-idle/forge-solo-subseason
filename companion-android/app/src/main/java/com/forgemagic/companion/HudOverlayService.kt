@@ -41,6 +41,7 @@ class HudOverlayService : Service() {
     private var settingsParams: WindowManager.LayoutParams? = null
     private var upgradeButton: View? = null
     private var menuButton: View? = null
+    private var attackButton: View? = null
     private var upgradeParams: WindowManager.LayoutParams? = null
     private var menuParams: WindowManager.LayoutParams? = null
     private var tabsView: LinearLayout? = null
@@ -72,6 +73,7 @@ class HudOverlayService : Service() {
         showSkillsPanel()
         showSettingsButton()
         showTopActions()
+        showAttackButton()
     }
 
     private fun createNotification() {
@@ -227,8 +229,8 @@ class HudOverlayService : Service() {
         val screenWidth = resources.displayMetrics.widthPixels
         val screenHeight = resources.displayMetrics.heightPixels
         val defaultPositions = listOf(
-            (screenWidth - dp(206)).coerceAtLeast(0) to (screenHeight - dp(94)).coerceAtLeast(0),
-            (screenWidth - dp(140)).coerceAtLeast(0) to (screenHeight - dp(142)).coerceAtLeast(0),
+            (screenWidth - dp(206)).coerceAtLeast(0) to (screenHeight - dp(164)).coerceAtLeast(0),
+            (screenWidth - dp(140)).coerceAtLeast(0) to (screenHeight - dp(212)).coerceAtLeast(0),
             (screenWidth - dp(74)).coerceAtLeast(0) to (screenHeight - dp(94)).coerceAtLeast(0)
         )
         for (i in 0 until minOf(3, skills.length())) {
@@ -324,6 +326,31 @@ class HudOverlayService : Service() {
         menuParams = menu.second
     }
 
+    private fun showAttackButton() {
+        val button = TextView(this).apply {
+            text = "ATK"
+            gravity = Gravity.CENTER
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.argb(230, 38, 34, 31))
+                setStroke(dp(2), Color.rgb(235, 157, 72))
+            }
+            contentDescription = "Basic attack"
+            setOnClickListener { sendAction("attack", "primary") }
+        }
+        attackButton = button
+        val x = (resources.displayMetrics.widthPixels - dp(82)).coerceAtLeast(0)
+        val y = (resources.displayMetrics.heightPixels - dp(90)).coerceAtLeast(0)
+        val p = addPositionedWindow(button, "attack", x, y, 72).apply {
+            height = dp(72)
+        }
+        windows.addView(button, p)
+        installDragHandle(button, button, "attack", p)
+    }
+
     private fun openPanelTab(tab: String) {
         if (skillsView == null) {
             reopenView?.let { runCatching { windows.removeView(it) } }
@@ -399,19 +426,22 @@ class HudOverlayService : Service() {
             "settings" -> settingsView
             "upgrade" -> upgradeButton
             "menu" -> menuButton
+            "attack" -> attackButton
             else -> null
         } ?: return
         val old = target.layoutParams as? WindowManager.LayoutParams ?: return
         val current = if (old.width > 0) (old.width / resources.displayMetrics.density).toInt() else 190
         val isTopIcon = selectedLayoutKey in setOf("settings", "upgrade", "menu")
+        val isRoundControl = selectedLayoutKey == "attack"
         val limits = when {
             isTopIcon -> 36 to 72
+            isRoundControl -> 56 to 104
             selectedLayoutKey == "reopen" -> 72 to 140
             else -> 120 to 360
         }
         val nextWidth = (current + deltaDp).coerceIn(limits.first, limits.second)
         old.width = dp(nextWidth)
-        if (isTopIcon) old.height = dp(nextWidth)
+        if (isTopIcon || isRoundControl) old.height = dp(nextWidth)
         windows.updateViewLayout(target, old)
         saveLayout(selectedLayoutKey, old, target)
     }
@@ -449,6 +479,13 @@ class HudOverlayService : Service() {
             p.y = dp(8)
             windows.updateViewLayout(view, p)
             saveLayout("settings", p, view)
+        }
+        attackButton?.let { view ->
+            val p = view.layoutParams as WindowManager.LayoutParams
+            p.width = dp(72); p.height = dp(72)
+            p.x = (resources.displayMetrics.widthPixels - dp(82)).coerceAtLeast(0)
+            p.y = (resources.displayMetrics.heightPixels - dp(90)).coerceAtLeast(0)
+            windows.updateViewLayout(view, p); saveLayout("attack", p, view)
         }
         upgradeButton?.let { view ->
             val p = upgradeParams ?: return@let
@@ -859,6 +896,7 @@ class HudOverlayService : Service() {
         settingsView = null
         upgradeButton = null
         menuButton = null
+        attackButton = null
         tabsView = null
         layoutToolbar = null
         latestSnapshot = null
