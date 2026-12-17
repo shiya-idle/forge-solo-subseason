@@ -86,6 +86,8 @@ public final class ForgeSoloFabric implements ModInitializer {
     private final Map<UUID, Long> classArenaMissingNoticeAt = new ConcurrentHashMap<>();
     private final Map<UUID, QualityProfile> quality = new ConcurrentHashMap<>();
     private final Map<UUID, ReturnPoint> lastMainWorldPlaces = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> companionSprintUntil = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> companionCrouchUntil = new ConcurrentHashMap<>();
     private ExtremeNightmareService difficulty;
     private long serverStartedAtMillis;
     private CompanionHttpBridge companionBridge;
@@ -312,6 +314,7 @@ public final class ForgeSoloFabric implements ModInitializer {
     }
 
     private void tick(MinecraftServer server) {
+        expireCompanionToggles(server);
         if (server.getTickCount() % 10 != 0) return;
         List<ServerPlayer> tickPlayers = List.copyOf(server.getPlayerList().getPlayers());
         for (ServerPlayer player : tickPlayers) {
@@ -826,9 +829,28 @@ public final class ForgeSoloFabric implements ModInitializer {
     private boolean companionToggle(ServerPlayer player, String value, boolean sprint) {
         if (!"0".equals(value) && !"1".equals(value)) return false;
         boolean enabled = "1".equals(value);
+        Map<UUID, Long> expiry = sprint ? companionSprintUntil : companionCrouchUntil;
+        if (enabled) expiry.put(player.getUUID(), System.currentTimeMillis() + 900L);
+        else expiry.remove(player.getUUID());
         if (sprint) player.setSprinting(enabled);
         else player.setShiftKeyDown(enabled);
         return true;
+    }
+
+    private void expireCompanionToggles(MinecraftServer server) {
+        long now = System.currentTimeMillis();
+        companionSprintUntil.entrySet().removeIf(entry -> {
+            if (entry.getValue() > now) return false;
+            ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+            if (player != null) player.setSprinting(false);
+            return true;
+        });
+        companionCrouchUntil.entrySet().removeIf(entry -> {
+            if (entry.getValue() > now) return false;
+            ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+            if (player != null) player.setShiftKeyDown(false);
+            return true;
+        });
     }
 
     private boolean companionAttack(ServerPlayer player) {
