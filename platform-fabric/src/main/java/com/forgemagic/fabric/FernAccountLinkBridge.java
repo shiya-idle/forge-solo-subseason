@@ -1,7 +1,7 @@
 package com.forgemagic.fabric;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
-import net.fabricmc.api.ModInitializer;
+import net.fabricmc.api.DedicatedServerModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -12,7 +12,6 @@ import org.slf4j.LoggerFactory;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
-import java.lang.reflect.Method;
 import java.math.BigInteger;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -31,7 +30,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /** Server-side, authenticated bridge for Forge Holdings Minecraft account linking. */
-public final class FernAccountLinkBridge implements ModInitializer {
+public final class FernAccountLinkBridge implements DedicatedServerModInitializer {
     private static final Logger LOGGER = LoggerFactory.getLogger("fern-account-link");
     private static final Path CONFIG_PATH = Path.of("config", "fern-account-bridge.properties");
     private static final Pattern CHALLENGE = Pattern.compile("FH-[A-F0-9]{12}");
@@ -44,7 +43,7 @@ public final class FernAccountLinkBridge implements ModInitializer {
             .build();
 
     @Override
-    public void onInitialize() {
+    public void onInitializeServer() {
         BridgeConfig loaded = loadConfig();
         if (!loaded.enabled()) {
             LOGGER.info("Forge Holdings account-link bridge is disabled. Configure {} only after the website is ready.", CONFIG_PATH);
