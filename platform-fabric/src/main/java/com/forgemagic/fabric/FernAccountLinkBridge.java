@@ -29,7 +29,7 @@ import java.util.Properties;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-/** Server-side, authenticated bridge for Forge Holdings Minecraft account linking. */
+/** Server-side, authenticated bridge for Forge Holdings Minecraft account linking. Bedrock uses Floodgate's canonical synthetic UUID and live XUID. */
 public final class FernAccountLinkBridge implements DedicatedServerModInitializer {
     private static final Logger LOGGER = LoggerFactory.getLogger("fern-account-link");
     private static final Path CONFIG_PATH = Path.of("config", "fern-account-bridge.properties");
