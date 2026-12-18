@@ -157,15 +157,18 @@ public final class FernAccountLinkBridge implements DedicatedServerModInitialize
         try {
             Class<?> apiType = Class.forName("org.geysermc.floodgate.api.FloodgateApi");
             Object api = apiType.getMethod("getInstance").invoke(null);
-            Object floodgatePlayer = apiType.getMethod("getPlayer", UUID.class).invoke(api, uuid);
-            if (floodgatePlayer instanceof Optional<?> optional) floodgatePlayer = optional.orElse(null);
-            if (floodgatePlayer != null) {
+            boolean isFloodgatePlayer = (Boolean) apiType.getMethod("isFloodgatePlayer", UUID.class).invoke(api, uuid);
+            if (isFloodgatePlayer) {
+                Object floodgatePlayer = apiType.getMethod("getPlayer", UUID.class).invoke(api, uuid);
+                if (floodgatePlayer instanceof Optional<?> optional) floodgatePlayer = optional.orElse(null);
+                if (floodgatePlayer == null) throw new IllegalStateException("Floodgate marked the player but returned no identity");
                 String gamertag = String.valueOf(floodgatePlayer.getClass().getMethod("getUsername").invoke(floodgatePlayer));
                 String xuidDecimal = String.valueOf(floodgatePlayer.getClass().getMethod("getXuid").invoke(floodgatePlayer));
+                UUID floodgateUuid = (UUID) floodgatePlayer.getClass().getMethod("getJavaUniqueId").invoke(floodgatePlayer);
                 BigInteger xuid = new BigInteger(xuidDecimal);
                 if (xuid.signum() < 0 || xuid.bitLength() > 64) throw new IllegalArgumentException("Invalid Floodgate XUID");
                 String xuidHex = String.format(java.util.Locale.ROOT, "%016x", xuid);
-                return new Identity("bedrock", gamertag, uuid.toString(), xuidHex);
+                return new Identity("bedrock", gamertag, floodgateUuid.toString(), xuidHex);
             }
         } catch (ClassNotFoundException ignored) {
             // Floodgate is optional for Java-only servers; Bedrock linking requires Floodgate.
