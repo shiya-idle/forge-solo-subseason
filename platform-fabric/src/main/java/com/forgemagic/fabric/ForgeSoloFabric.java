@@ -564,6 +564,16 @@ public final class ForgeSoloFabric implements ModInitializer {
                     "§cForge Solo could not open the Bedrock skill menu. Check the server console for the Bedrock form diagnostic."));
             return 0;
         }
+        if (ServerPlayNetworking.canSend(player, ForgeSoloPayloads.PANEL_OPEN_TYPE)) {
+            String skillIds = skills.stream().map(SkillDefinition::id).collect(Collectors.joining(","));
+            String panelData = clazz.name() + "|" + progression.upgradePoints(player.getUUID())
+                    + "|" + progression.cooldownReduction(player.getUUID())
+                    + "|" + progression.manaUsageReduction(player.getUUID())
+                    + "|" + progression.strengthEnhancement(player.getUUID())
+                    + "|" + skillIds;
+            ServerPlayNetworking.send(player, new ForgeSoloPayloads.PanelOpenPayload(panelData));
+            return 1;
+        }
         player.sendSystemMessage(Component.literal("§2§l✦ FORGE / SKILL DECK")
                 .withStyle(style -> style.withFont(new FontDescription.Resource(Identifier.parse("forge_solo:forge")))));
         player.sendSystemMessage(Component.literal("§8CLASS §f" + clazz.name() + "  §8•  §9MANA §f" + manaText(player)
