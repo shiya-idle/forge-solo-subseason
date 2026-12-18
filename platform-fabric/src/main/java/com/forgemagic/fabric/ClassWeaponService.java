@@ -3,13 +3,12 @@ package com.forgemagic.fabric;
 import com.forgemagic.api.ClassId;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.ChatFormatting;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
-
-import java.util.Locale;
 
 /**
  * Issues and validates the one designated panel key for each permanent class.
@@ -36,7 +35,7 @@ public final class ClassWeaponService {
         }
 
         ItemStack weapon = new ItemStack(baseItem(playerClass));
-        weapon.set(DataComponents.CUSTOM_NAME, Component.literal("§e" + displayName(playerClass)));
+        weapon.set(DataComponents.CUSTOM_NAME, Component.literal(displayName(playerClass)).withStyle(ChatFormatting.GOLD));
         CustomData.update(DataComponents.CUSTOM_DATA, weapon, tag -> {
             tag.putString(MARKER, "true");
             tag.putString(CLASS, playerClass.name());
