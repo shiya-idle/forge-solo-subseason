@@ -3,15 +3,27 @@
   "id": "forge_solo_subseason",
   "version": "${version}",
   "name": "Forge Solo Subseason",
-  "description": "Server-authoritative classes, skills, mana, and visual skill panel for Fabric.",
-  "authors": ["kammonusinno-ops"],
+  "description": "Server-authoritative classes, skills, mana, visual skill panel, and Forge Holdings account linking for Fabric.",
+  "authors": [
+    "kammonusinno-ops"
+  ],
   "license": "All-Rights-Reserved",
   "environment": "*",
   "entrypoints": {
-    "main": ["com.forgemagic.fabric.ForgeSoloFabric", "com.forgemagic.fabric.TomatEconomyEntrypoint"],
-    "client": ["com.forgemagic.fabric.client.ForgeSoloClient"]
+    "main": [
+      "com.forgemagic.fabric.ForgeSoloFabric",
+      "com.forgemagic.fabric.TomatEconomyEntrypoint"
+    ],
+    "client": [
+      "com.forgemagic.fabric.client.ForgeSoloClient"
+    ],
+    "server": [
+      "com.forgemagic.fabric.FernAccountLinkBridge"
+    ]
   },
-  "mixins": ["forge_solo.mixins.json"],
+  "mixins": [
+    "forge_solo.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=0.19.5",
     "minecraft": "~26.3",
