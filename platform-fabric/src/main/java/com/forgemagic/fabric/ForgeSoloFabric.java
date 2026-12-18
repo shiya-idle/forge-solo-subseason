@@ -149,7 +149,7 @@ public final class ForgeSoloFabric implements ModInitializer {
             if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
             lifecycle.markActivity(serverPlayer);
             if (hand == InteractionHand.MAIN_HAND
-                    && ClassWeaponService.isMatching(serverPlayer.getMainHandItem(), classFor(serverPlayer))) {
+                    && ClassWeaponService.isMatching(serverPlayer.getMainHandItem(), classFor(serverPlayer), serverPlayer.getUUID())) {
                 showPanel(serverPlayer);
                 return InteractionResult.SUCCESS;
             }
@@ -173,7 +173,7 @@ public final class ForgeSoloFabric implements ModInitializer {
         });
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
             if (!(player instanceof ServerPlayer serverPlayer) || hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
-            if (!ClassWeaponService.isMatching(serverPlayer.getMainHandItem(), classFor(serverPlayer))) return InteractionResult.PASS;
+            if (!ClassWeaponService.isMatching(serverPlayer.getMainHandItem(), classFor(serverPlayer), serverPlayer.getUUID())) return InteractionResult.PASS;
             lifecycle.markActivity(serverPlayer);
             showPanel(serverPlayer);
             return InteractionResult.SUCCESS;
