@@ -60,11 +60,12 @@ public final class FernAccountLinkBridge implements DedicatedServerModInitialize
                                 .then(Commands.argument("challenge", StringArgumentType.word())
                                         .executes(context -> link(
                                                 context.getSource().getPlayerOrException(),
+                                                context.getSource().getServer(),
                                                 StringArgumentType.getString(context, "challenge"),
                                                 config))))));
     }
 
-    private static int link(ServerPlayer player, String suppliedChallenge, BridgeConfig config) {
+    private static int link(ServerPlayer player, MinecraftServer server, String suppliedChallenge, BridgeConfig config) {
         String challenge = suppliedChallenge.toUpperCase(java.util.Locale.ROOT);
         if (!CHALLENGE.matcher(challenge).matches()) {
             player.sendSystemMessage(Component.literal("§cThat Forge Holdings link code is invalid. Generate a new code in the website portal."));
@@ -130,11 +131,6 @@ public final class FernAccountLinkBridge implements DedicatedServerModInitialize
             return 0;
         }
 
-        MinecraftServer server = player.getServer();
-        if (server == null) {
-            player.sendSystemMessage(Component.literal("§cThe Minecraft server is not ready to verify this account."));
-            return 0;
-        }
         player.sendSystemMessage(Component.literal("§eVerifying your Minecraft identity with Forge Holdings..."));
         HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
                 .whenComplete((response, failure) -> server.execute(() -> {
@@ -157,7 +153,7 @@ public final class FernAccountLinkBridge implements DedicatedServerModInitialize
 
     private static Identity resolveIdentity(ServerPlayer player) throws Exception {
         UUID uuid = player.getUUID();
-        String javaName = player.getGameProfile().getName();
+        String javaName = player.getGameProfile().name();
         try {
             Class<?> apiType = Class.forName("org.geysermc.floodgate.api.FloodgateApi");
             Object api = apiType.getMethod("getInstance").invoke(null);
