@@ -28,7 +28,7 @@ public final class ClassWeaponService {
         }
 
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
-            if (isMatching(player.getInventory().getItem(slot), playerClass)) {
+            if (isMatching(player.getInventory().getItem(slot), playerClass, player.getUUID())) {
                 player.sendSystemMessage(Component.literal("§7You already have your " + displayName(playerClass) + "."));
                 return true;
             }
@@ -51,9 +51,10 @@ public final class ClassWeaponService {
         return true;
     }
 
-    public static boolean isMatching(ItemStack stack, ClassId playerClass) {
+    public static boolean isMatching(ItemStack stack, ClassId playerClass, java.util.UUID playerId) {
         if (stack == null || stack.isEmpty() || playerClass == null || playerClass == ClassId.NOVICE
-                || stack.getItem() != baseItem(playerClass)) return false;
+                || playerId == null || stack.getItem() != baseItem(playerClass)
+                || !playerId.equals(FernItemBindingService.owner(stack))) return false;
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         if (data == null) return false;
         var tag = data.copyTag();
