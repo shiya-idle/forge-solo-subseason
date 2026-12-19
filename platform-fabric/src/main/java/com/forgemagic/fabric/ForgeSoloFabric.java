@@ -649,6 +649,12 @@ public final class ForgeSoloFabric implements ModInitializer {
         if (BedrockCompatibility.isBedrockPlayer(player.getUUID())) {
             return BedrockFormService.showMenuPanel(player, action -> panelAction(player, action)) ? 1 : 0;
         }
+        if (ServerPlayNetworking.canSend(player, ForgeSoloPayloads.PANEL_OPEN_TYPE)) {
+            String entries = "Skills>skills panel;Quest Board>quests;Class Change>waypoint class;Vendor>forge shop list"
+                    + (isMainWorld(player) ? "" : ";Return to Main World>fern return");
+            ServerPlayNetworking.send(player, new ForgeSoloPayloads.PanelOpenPayload("MENU|FERN MENU|" + entries));
+            return 1;
+        }
         player.sendSystemMessage(Component.literal("§2§lFERN MENU §8— §fClick an option"));
         player.sendSystemMessage(clickable("§a[ SKILLS ]", "/skills panel", "Open your clickable skill panel"));
         player.sendSystemMessage(clickable("§3[ QUEST BOARD ]", "/quests", "View your daily quest progress"));
