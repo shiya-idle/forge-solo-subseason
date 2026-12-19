@@ -39,6 +39,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
@@ -91,7 +92,6 @@ public final class ForgeSoloFabric implements ModInitializer {
     private final Map<UUID, Long> companionSprintUntil = new ConcurrentHashMap<>();
     private final Map<UUID, Long> companionCrouchUntil = new ConcurrentHashMap<>();
     private ExtremeNightmareService difficulty;
-    private long serverStartedAtMillis;
     private CompanionHttpBridge companionBridge;
 
     @Override
@@ -101,8 +101,7 @@ public final class ForgeSoloFabric implements ModInitializer {
         config = FabricSkillConfig.load();
         adminPolicy = FernAdminPolicy.load();
         FernWorldEditGuard.configure(adminPolicy);
-        serverStartedAtMillis = loadServerStartedAtMillis();
-        difficulty = new ExtremeNightmareService(nightmareUnlocked());
+        difficulty = new ExtremeNightmareService(loadNightmareMode());
         claims = new ImmutableClaimsService(config.purgeEffectsOnModBuildings());
         claimStorage = new ClaimPersistence(Path.of("config", "forge-claims.yml"));
         int loadedClaims = claimStorage.loadInto(claims);
@@ -308,7 +307,10 @@ public final class ForgeSoloFabric implements ModInitializer {
                     .then(Commands.literal("drink").executes(ctx -> drink(ctx.getSource().getPlayerOrException())))
                     .then(Commands.literal("difficulty")
                             .requires(source -> source.isPlayer() && source.getServer().getPlayerList().isOp(((ServerPlayer) source.getEntity()).nameAndId()))
-                            .then(Commands.argument("mode", StringArgumentType.word()).executes(ctx -> setDifficulty(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "mode")))))
+                            .then(Commands.literal("status").executes(ctx -> showDifficulty(ctx.getSource().getPlayerOrException())))
+                            .then(Commands.argument("mode", StringArgumentType.word())
+                                    .suggests((ctx, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(List.of("nightmare", "hard"), builder))
+                                    .executes(ctx -> setDifficulty(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "mode")))))
                     .then(Commands.literal("notice")
                             .requires(source -> source.isPlayer() && source.getServer().getPlayerList().isOp(((ServerPlayer) source.getEntity()).nameAndId()))
                             .then(Commands.argument("title", StringArgumentType.word())
@@ -318,6 +320,7 @@ public final class ForgeSoloFabric implements ModInitializer {
         });
         ServerTickEvents.END_SERVER_TICK.register(this::tick);
         ServerLifecycleEvents.SERVER_STARTED.register(this::applyWorldBorder);
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> { if (difficulty.enabled()) server.setDifficulty(Difficulty.HARD); });
         ServerLifecycleEvents.SERVER_STARTED.register(this::startCompanionBridge);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             if (companionBridge != null) { companionBridge.close(); companionBridge = null; }
@@ -978,9 +981,46 @@ public final class ForgeSoloFabric implements ModInitializer {
     private int listQuality(ServerPlayer player) { QualityProfile.describe(player); return 1; }
     private int setQuality(ServerPlayer player, String value) { QualityProfile profile = QualityProfile.parse(value); quality.put(player.getUUID(), profile); QualityProfile.set(player.getUUID(), profile); player.sendSystemMessage(Component.literal("§aVisual quality set to §f" + profile.name().toLowerCase(java.util.Locale.ROOT) + "§a.")); return 1; }
     private int drink(ServerPlayer player) { if (!thirst.drinkWaterBottle(player)) { player.sendSystemMessage(Component.literal("§cHold a water bottle (glass bottle) to drink.")); return 0; } player.sendSystemMessage(Component.literal("§bYou drank water. Thirst restored.")); return 1; }
-    private int setDifficulty(ServerPlayer player, String value) { boolean enable = value.equalsIgnoreCase("extreme-nightmare") || value.equalsIgnoreCase("nightmare"); if (enable && !nightmareUnlocked()) { player.sendSystemMessage(Component.literal("§cExtreme Nightmare unlocks after 21 days of server uptime. Remaining: " + Math.max(0, (21L * 24 * 60 * 60) - ((System.currentTimeMillis() - serverStartedAtMillis) / 1000)) + " seconds.")); return 0; } difficulty.setEnabled(enable); player.sendSystemMessage(Component.literal(enable ? "§4Extreme Nightmare enabled: hostile combat is 5x harder than Hard." : "§aExtreme Nightmare disabled.")); return 1; }
-    private boolean nightmareUnlocked() { return System.currentTimeMillis() - serverStartedAtMillis >= 21L * 24 * 60 * 60 * 1000; }
-    private long loadServerStartedAtMillis() { Path path = Path.of("config", "forge-server-started-at.txt"); try { Files.createDirectories(path.getParent()); if (Files.exists(path)) return Long.parseLong(Files.readString(path).trim()); long now = System.currentTimeMillis(); Files.writeString(path, Long.toString(now)); return now; } catch (Exception error) { LOGGER.warn("Could not read server activation clock; Nightmare remains locked.", error); return System.currentTimeMillis(); } }
+    private int setDifficulty(ServerPlayer player, String value) {
+        String mode = value.toLowerCase(java.util.Locale.ROOT);
+        if (!mode.equals("nightmare") && !mode.equals("hard")) {
+            player.sendSystemMessage(Component.literal("§cUse /forge difficulty nightmare or /forge difficulty hard."));
+            return 0;
+        }
+        boolean enable = mode.equals("nightmare");
+        if (!saveNightmareMode(enable)) {
+            player.sendSystemMessage(Component.literal("§cCould not save the Nightmare setting; no change was made."));
+            return 0;
+        }
+        player.level().getServer().setDifficulty(Difficulty.HARD);
+        difficulty.setEnabled(enable);
+        player.sendSystemMessage(Component.literal(enable
+                ? "§4NIGHTMARE MODE ENABLED §7— hostile mobs gain Strength II, Speed II and Resistance I. Normal hearts; no Hardcore rules."
+                : "§aNightmare Mode disabled. Vanilla difficulty remains Hard."));
+        return 1;
+    }
+    private int showDifficulty(ServerPlayer player) {
+        player.sendSystemMessage(Component.literal(difficulty.enabled()
+                ? "§4Nightmare Mode: ON §7(Vanilla Hard, normal hearts)."
+                : "§eNightmare Mode: OFF §7(Vanilla Hard)."));
+        return 1;
+    }
+    private boolean loadNightmareMode() {
+        Path path = Path.of("config", "forge-nightmare-mode.txt");
+        try { return Files.exists(path) && Boolean.parseBoolean(Files.readString(path).trim()); }
+        catch (Exception error) { LOGGER.warn("Could not read Nightmare mode setting; defaulting to off.", error); return false; }
+    }
+    private boolean saveNightmareMode(boolean enabled) {
+        Path path = Path.of("config", "forge-nightmare-mode.txt");
+        try {
+            Files.createDirectories(path.getParent());
+            Files.writeString(path, Boolean.toString(enabled));
+            return true;
+        } catch (Exception error) {
+            LOGGER.error("Could not save Nightmare mode setting.", error);
+            return false;
+        }
+    }
     private record PlayerSettings(boolean manaHud) { static PlayerSettings defaults() { return new PlayerSettings(true); } }
     private record PendingClaim(ImmutableClaimsService.Cuboid area, String code, long expiresAtMillis) { }
     private record ReturnPoint(double x, double y, double z, float yaw, float pitch) { }
