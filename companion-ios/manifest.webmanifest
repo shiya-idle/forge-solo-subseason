@@ -1,0 +1,1 @@
+{"id":"./","name":"Forge Solo Companion","short_name":"Forge Solo","description":"Minecraft player status, skills, upgrades and menu companion.","start_url":"./","scope":"./","display":"standalone","orientation":"portrait","background_color":"#080d15","theme_color":"#080d15","icons":[{"src":"./icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}

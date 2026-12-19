@@ -47,13 +47,13 @@ Target Bedrock 26.40–26.70 with Geyser/Floodgate on Minecraft Java 26.3.
 
 ## Permanent status HUD
 
-A Bedrock JSON UI override inserts a FERN / STATUS panel into the HUD root at the lower-left. The server refreshes HP, MANA, and THIRST values and proportional text bars every half second. The status panel is permanent for Floodgate players; `/skills mana false` cannot hide it. Java players retain their existing HUD toggle.
+A Bedrock JSON UI override inserts a permanent PLAYER / STATUS panel into the HUD root at the lower-left. It displays class, rank, HP, MP, and TH with proportional text bars; the server refreshes it every half second. The status panel is permanent for Floodgate players; `/skills mana false` cannot hide it. Java players retain their existing HUD toggle.
 
-## Skill panel
+## Skill loadout, upgrades, and menu
 
-Run `/skills panel` to open the native, tappable Cumulus skill form. It contains ability casts, upgrades, and an explicit `× Close panel` button. Selecting an ability or upgrade runs the corresponding server-side action. The native form can be closed with its close button or the Bedrock form close control.
+Run `/skills panel` to open the native Cumulus loadout. Its SKILLS page lists every class ability and labels the first three as QUICK casts. Selecting one casts it and reopens the loadout. The UPGRADES page shows current progression and offers cooldown, mana-efficiency, and strength purchases. The MENU page exposes the supported server destinations (waypoints, quests, arcana, class, player menu, return menu, leaderboard, music, and craftsman). Tabs let players move between these pages; closing the form does not affect the permanent status HUD. Run `/skills panel` again to reopen it.
 
-Bedrock JSON UI can render a persistent HUD panel, but a resource-pack HUD button cannot directly invoke arbitrary Fabric server callbacks or open/close a server form. Therefore this build uses the native form for interactive skills rather than pretending a static right-side HUD decoration is an interactive panel. The command is the supported open action.
+Bedrock JSON UI can render a persistent HUD panel, but a resource-pack HUD button cannot directly invoke arbitrary Fabric server callbacks or open/close a server form. The permanent PLAYER / STATUS panel therefore stays in the HUD, while interactive controls use native Cumulus forms opened by `/skills panel`. The first three skill buttons are quick-cast choices inside the form, not floating touch buttons.
 
 ## Build and compatibility
 

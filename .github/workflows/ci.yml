@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch:
   push:
   pull_request:
 
@@ -93,7 +94,7 @@ jobs:
           status = hud["fern_status_panel"]
           assert status["anchor_from"] == "bottom_left"
           assert status["anchor_to"] == "bottom_left"
-          assert status["size"] == [194, 76]
+          assert status["size"] == [212, 88]
           assert "root_panel" in hud
           modifications = hud["root_panel"]["modifications"]
           assert any(

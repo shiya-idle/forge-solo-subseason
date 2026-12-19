@@ -1,0 +1,34 @@
+name: iOS Safari PWA
+on:
+  push:
+    paths:
+      - "companion-ios/**"
+      - ".github/workflows/ios-pwa.yml"
+  pull_request:
+    paths:
+      - "companion-ios/**"
+      - ".github/workflows/ios-pwa.yml"
+permissions:
+  contents: read
+jobs:
+  pwa-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check JavaScript syntax
+        run: |
+          node --check companion-ios/app.js
+          node --check companion-ios/sw.js
+      - name: Validate web app manifest
+        run: node -e "JSON.parse(require('fs').readFileSync('companion-ios/manifest.webmanifest','utf8'))"
+      - name: Check required PWA files
+        run: |
+          test -s companion-ios/index.html
+          test -s companion-ios/styles.css
+          test -s companion-ios/app.js
+          test -s companion-ios/sw.js
+          test -s companion-ios/manifest.webmanifest
+          test -s companion-ios/icon.svg

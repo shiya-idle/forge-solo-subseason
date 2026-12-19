@@ -1,0 +1,25 @@
+name: Native iOS Companion
+on:
+  push:
+    paths:
+      - "companion-native-ios/**"
+      - ".github/workflows/ios-native.yml"
+  pull_request:
+    paths:
+      - "companion-native-ios/**"
+      - ".github/workflows/ios-native.yml"
+permissions:
+  contents: read
+jobs:
+  build-ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: companion-native-ios
+        run: xcodegen generate
+      - name: Build iOS app and Live Activity extension
+        working-directory: companion-native-ios
+        run: xcodebuild -project ForgeSolo.xcodeproj -scheme ForgeSolo -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build

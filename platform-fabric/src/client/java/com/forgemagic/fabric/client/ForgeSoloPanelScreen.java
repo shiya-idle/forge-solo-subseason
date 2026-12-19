@@ -21,6 +21,8 @@ public final class ForgeSoloPanelScreen extends Screen {
     private final double manaReduction;
     private final double strengthEnhancement;
     private final int page;
+    private final boolean menuMode;
+    private final String menuTitle;
 
     public ForgeSoloPanelScreen(String data) { this(data, 0); }
 
@@ -29,6 +31,8 @@ public final class ForgeSoloPanelScreen extends Screen {
         this.data = data == null ? "" : data;
         this.page = Math.max(0, page);
         String[] parts = this.data.split("\\|", 6);
+        menuMode = parts.length >= 3 && "MENU".equals(parts[0]);
+        menuTitle = menuMode ? parts[1] : "FERN / SKILL DECK";
         className = parts.length == 0 || parts[0].isBlank() ? "NOVICE" : parts[0];
         upgradePoints = number(parts, 1, 0);
         cooldownReduction = decimal(parts, 2);
@@ -39,12 +43,38 @@ public final class ForgeSoloPanelScreen extends Screen {
 
     private static Component titleFor(String data) {
         String[] parts = data == null ? new String[0] : data.split("\\|", 6);
+        if (parts.length >= 3 && "MENU".equals(parts[0])) return Component.literal(parts[1]);
         String clazz = parts.length == 0 || parts[0].isBlank() ? "NOVICE" : parts[0];
         return Component.literal("FERN  /  " + clazz + " SKILL DECK");
     }
 
     @Override
     protected void init() {
+        if (menuMode) {
+            String[] parts = data.split("\\|", 3);
+            String[] entries = parts.length < 3 || parts[2].isBlank() ? new String[0] : parts[2].split(";");
+            int columns = this.width >= 520 ? 2 : 1;
+            int gap = 8;
+            int buttonWidth = Math.max(100, Math.min(260, (this.width - 32 - gap * (columns - 1)) / columns));
+            int buttonHeight = 34;
+            int totalWidth = columns * buttonWidth + (columns - 1) * gap;
+            int startX = (this.width - totalWidth) / 2;
+            int startY = Math.max(48, this.height / 4);
+            for (int i = 0; i < entries.length; i++) {
+                String[] entry = entries[i].split(">", 2);
+                if (entry.length != 2) continue;
+                int x = startX + (i % columns) * (buttonWidth + gap);
+                int y = startY + (i / columns) * (buttonHeight + gap);
+                String label = entry[0];
+                String command = entry[1];
+                addRenderableWidget(Button.builder(Component.literal(label), button -> runCommand(command))
+                        .bounds(x, y, buttonWidth, buttonHeight).build());
+            }
+            int closeWidth = Math.min(180, Math.max(90, this.width - 24));
+            addRenderableWidget(Button.builder(Component.literal("CLOSE"), button -> onClose())
+                    .bounds((this.width - closeWidth) / 2, this.height - 42, closeWidth, 30).build());
+            return;
+        }
         int margin = Math.min(16, Math.max(8, this.width / 20));
         int usableWidth = Math.max(1, this.width - margin * 2);
         int columns = usableWidth >= 560 ? 3 : usableWidth >= 280 ? 2 : 1;
@@ -110,6 +140,10 @@ public final class ForgeSoloPanelScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         super.extractRenderState(graphics, mouseX, mouseY, delta);
+        if (menuMode) {
+            graphics.centeredText(font, menuTitle, width / 2, 18, 0xFFE2B85B);
+            return;
+        }
         String status = "Upgrade points: " + upgradePoints + "   CDR " + format(cooldownReduction)
                 + "   MU " + format(manaReduction) + "   STR " + format(strengthEnhancement);
         graphics.centeredText(font, status, width / 2, 18, 0xFFE2B85B);
@@ -121,6 +155,11 @@ public final class ForgeSoloPanelScreen extends Screen {
         String ellipsis = "…";
         while (!text.isEmpty() && font.width(text + ellipsis) > maxWidth) text = text.substring(0, text.length() - 1);
         return text.isEmpty() ? "" : text + ellipsis;
+    }
+
+    private void runCommand(String command) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player != null && !command.isBlank()) client.player.connection.sendCommand(command);
     }
 
     private void cast(String skillId) {
