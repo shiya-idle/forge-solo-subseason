@@ -320,7 +320,7 @@ public final class ForgeSoloFabric implements ModInitializer {
         });
         ServerTickEvents.END_SERVER_TICK.register(this::tick);
         ServerLifecycleEvents.SERVER_STARTED.register(this::applyWorldBorder);
-        ServerLifecycleEvents.SERVER_STARTED.register(server -> { if (difficulty.enabled()) server.setDifficulty(Difficulty.HARD); });
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> { if (difficulty.enabled()) server.setDifficulty(Difficulty.HARD, true); });
         ServerLifecycleEvents.SERVER_STARTED.register(this::startCompanionBridge);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             if (companionBridge != null) { companionBridge.close(); companionBridge = null; }
@@ -992,7 +992,7 @@ public final class ForgeSoloFabric implements ModInitializer {
             player.sendSystemMessage(Component.literal("§cCould not save the Nightmare setting; no change was made."));
             return 0;
         }
-        player.level().getServer().setDifficulty(Difficulty.HARD);
+        player.level().getServer().setDifficulty(Difficulty.HARD, true);
         difficulty.setEnabled(enable);
         player.sendSystemMessage(Component.literal(enable
                 ? "§4NIGHTMARE MODE ENABLED §7— hostile mobs gain Strength II, Speed II and Resistance I. Normal hearts; no Hardcore rules."
