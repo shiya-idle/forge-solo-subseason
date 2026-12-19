@@ -438,6 +438,16 @@ public final class ForgeSoloFabric implements ModInitializer {
     }
     private int showGacha(ServerPlayer player) {
         GachaService.PlayerState state = lifecycle.state(player.getUUID());
+        if (BedrockCompatibility.isBedrockPlayer(player.getUUID())) {
+            String content = "AVAILABLE ROLLS  " + state.rollsAvailable()
+                    + "\\n\\nOdds: Arcana 0.05% · Diamond armor 40% · Reroll 35%"
+                    + "\\nNetherite armor 14.95% · Skill points 5% · Subworld 5%"
+                    + (lifecycle.arcana(player.getUUID()).isEmpty() ? "" : "\\n\\nUNLOCKED ARCANA  " + String.join(", ", lifecycle.arcana(player.getUUID())));
+            BedrockFormService.showButtons(player, "FERN GACHA", content,
+                    List.of("ROLL ONCE", "TEN-DRAW BUNDLE", "CLOSE"),
+                    index -> { if (index == 0) rollGacha(player); else if (index == 1) tenDrawGacha(player); });
+            return 1;
+        }
         player.sendSystemMessage(Component.literal("§d§lFERN GACHA §8— §fAvailable rolls: §e" + state.rollsAvailable()));
         player.sendSystemMessage(Component.literal("§7First join grants 3 rolls; one connected hour grants 1 more. Use §f/gacha ten§7 for an atomic ten-draw bundle. Paid rerolls are fulfilled only by a trusted redeem integration."));
         player.sendSystemMessage(Component.literal("§8Odds: §dArcana 0.05% §8| §bDiamond armor 40% §8| §e+1 reroll 35% §8| §7Netherite armor 14.95% §8| §a2 skill points 5% §8| §6Personal subworld entitlement 5%"));
@@ -448,6 +458,15 @@ public final class ForgeSoloFabric implements ModInitializer {
     }
     private int showWeeklyLeaderboard(ServerPlayer player) {
         List<WeeklyPlaytimeService.Entry> entries = lifecycle.weeklyLeaderboard();
+        if (BedrockCompatibility.isBedrockPlayer(player.getUUID())) {
+            String content = entries.isEmpty() ? "No active playtime has been recorded this week."
+                    : java.util.stream.IntStream.range(0, Math.min(10, entries.size()))
+                    .mapToObj(i -> (i + 1) + ". " + entries.get(i).displayName() + " · " + formatPlaytime(entries.get(i).activeMillis()))
+                    .collect(Collectors.joining("\\n"));
+            BedrockFormService.showButtons(player, "WEEKLY LEADERBOARD", content,
+                    List.of("REFRESH", "CLOSE"), index -> { if (index == 0) showWeeklyLeaderboard(player); });
+            return 1;
+        }
         player.sendSystemMessage(Component.literal("§6§lWEEKLY PLAYTIME LEADERBOARD §8— §fWeek of " + lifecycle.weeklyKey() + " UTC"));
         if (entries.isEmpty()) {
             player.sendSystemMessage(Component.literal("§7No active playtime has been recorded this week."));
@@ -504,6 +523,14 @@ public final class ForgeSoloFabric implements ModInitializer {
     }
     private int showArcana(ServerPlayer player) {
         var unlocked = lifecycle.arcana(player.getUUID());
+        if (BedrockCompatibility.isBedrockPlayer(player.getUUID())) {
+            List<ArcanaCatalog.Talent> talents = ArcanaCatalog.all();
+            List<String> labels = talents.stream().map(t -> (unlocked.contains(t.id()) ? "USE · " : "LOCKED · ") + t.displayName()).toList();
+            BedrockFormService.showButtons(player, "ARCANA TALENTS",
+                    "UNLOCKED  " + unlocked.size() + "/6\\nChoose an unlocked talent to activate it.",
+                    labels, index -> { if (index >= 0 && index < talents.size() && unlocked.contains(talents.get(index).id())) useArcana(player, talents.get(index).id()); });
+            return 1;
+        }
         player.sendSystemMessage(Component.literal("§d§lARCANA TALENTS §8— §fUnlocked: §e" + unlocked.size() + "/6"));
         for (ArcanaCatalog.Talent talent : ArcanaCatalog.all()) {
             boolean has = unlocked.contains(talent.id());
