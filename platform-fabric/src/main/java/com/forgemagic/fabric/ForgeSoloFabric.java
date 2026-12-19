@@ -440,9 +440,9 @@ public final class ForgeSoloFabric implements ModInitializer {
         GachaService.PlayerState state = lifecycle.state(player.getUUID());
         if (BedrockCompatibility.isBedrockPlayer(player.getUUID())) {
             String content = "AVAILABLE ROLLS  " + state.rollsAvailable()
-                    + "\\n\\nOdds: Arcana 0.05% · Diamond armor 40% · Reroll 35%"
-                    + "\\nNetherite armor 14.95% · Skill points 5% · Subworld 5%"
-                    + (lifecycle.arcana(player.getUUID()).isEmpty() ? "" : "\\n\\nUNLOCKED ARCANA  " + String.join(", ", lifecycle.arcana(player.getUUID())));
+                    + "\n\nOdds: Arcana 0.05% · Diamond armor 40% · Reroll 35%"
+                    + "\nNetherite armor 14.95% · Skill points 5% · Subworld 5%"
+                    + (lifecycle.arcana(player.getUUID()).isEmpty() ? "" : "\n\nUNLOCKED ARCANA  " + String.join(", ", lifecycle.arcana(player.getUUID())));
             BedrockFormService.showButtons(player, "FERN GACHA", content,
                     List.of("ROLL ONCE", "TEN-DRAW BUNDLE", "CLOSE"),
                     index -> { if (index == 0) rollGacha(player); else if (index == 1) tenDrawGacha(player); });
@@ -462,7 +462,7 @@ public final class ForgeSoloFabric implements ModInitializer {
             String content = entries.isEmpty() ? "No active playtime has been recorded this week."
                     : java.util.stream.IntStream.range(0, Math.min(10, entries.size()))
                     .mapToObj(i -> (i + 1) + ". " + entries.get(i).displayName() + " · " + formatPlaytime(entries.get(i).activeMillis()))
-                    .collect(Collectors.joining("\\n"));
+                    .collect(Collectors.joining("\n"));
             BedrockFormService.showButtons(player, "WEEKLY LEADERBOARD", content,
                     List.of("REFRESH", "CLOSE"), index -> { if (index == 0) showWeeklyLeaderboard(player); });
             return 1;
@@ -527,7 +527,7 @@ public final class ForgeSoloFabric implements ModInitializer {
             List<ArcanaCatalog.Talent> talents = ArcanaCatalog.all();
             List<String> labels = talents.stream().map(t -> (unlocked.contains(t.id()) ? "USE · " : "LOCKED · ") + t.displayName()).toList();
             BedrockFormService.showButtons(player, "ARCANA TALENTS",
-                    "UNLOCKED  " + unlocked.size() + "/6\\nChoose an unlocked talent to activate it.",
+                    "UNLOCKED  " + unlocked.size() + "/6\nChoose an unlocked talent to activate it.",
                     labels, index -> { if (index >= 0 && index < talents.size() && unlocked.contains(talents.get(index).id())) useArcana(player, talents.get(index).id()); });
             return 1;
         }
@@ -646,6 +646,9 @@ public final class ForgeSoloFabric implements ModInitializer {
     }
     private int showCraftingPanel(ServerPlayer player) { craftsman.show(player, classFor(player)); return 1; }
     private int showPlayerMenu(ServerPlayer player) {
+        if (BedrockCompatibility.isBedrockPlayer(player.getUUID())) {
+            return BedrockFormService.showMenuPanel(player, action -> panelAction(player, action)) ? 1 : 0;
+        }
         player.sendSystemMessage(Component.literal("§2§lFERN MENU §8— §fClick an option"));
         player.sendSystemMessage(clickable("§a[ SKILLS ]", "/skills panel", "Open your clickable skill panel"));
         player.sendSystemMessage(clickable("§3[ QUEST BOARD ]", "/quests", "View your daily quest progress"));
@@ -710,7 +713,21 @@ public final class ForgeSoloFabric implements ModInitializer {
     private boolean isMainWorld(ServerPlayer player) {
         return player.level().dimension().identifier().toString().equals("minecraft:overworld");
     }
-    private int showClassStatus(ServerPlayer player) { ClassId clazz = classFor(player); if (clazz != ClassId.NOVICE) { player.sendSystemMessage(Component.literal("§aYour class is §f" + clazz.name() + "§a.")); return 1; } long remain = playerClasses.remainingTicks(player.getUUID()); player.sendSystemMessage(Component.literal("§eClass selection unlocks after three connected Minecraft days. Remaining: §f" + remain + " ticks§e.")); return 1; }
+    private int showClassStatus(ServerPlayer player) {
+        ClassId clazz = classFor(player);
+        if (BedrockCompatibility.isBedrockPlayer(player.getUUID())) {
+            String content = clazz != ClassId.NOVICE ? "YOUR CLASS  " + clazz.name()
+                    : "Class selection unlocks after three connected Minecraft days. Remaining: "
+                    + playerClasses.remainingTicks(player.getUUID()) + " ticks.";
+            BedrockFormService.showButtons(player, "CLASS STATUS", content, List.of("CLASS ARENA", "CLOSE"),
+                    index -> { if (index == 0) teleportWaypoint(player, "class"); });
+            return 1;
+        }
+        if (clazz != ClassId.NOVICE) { player.sendSystemMessage(Component.literal("§aYour class is §f" + clazz.name() + "§a.")); return 1; }
+        long remain = playerClasses.remainingTicks(player.getUUID());
+        player.sendSystemMessage(Component.literal("§eClass selection unlocks after three connected Minecraft days. Remaining: §f" + remain + " ticks§e."));
+        return 1;
+    }
     private int chooseClass(ServerPlayer player, String value) { ClassId chosen; try { chosen = ClassId.valueOf(value.toUpperCase(java.util.Locale.ROOT)); } catch (IllegalArgumentException error) { player.sendSystemMessage(Component.literal("§cUnknown class. Choose HEALER, MINER, MARKSMAN, LUMBER, or CRAFTSMAN.")); return 0; } if (!playerClasses.choose(player, chosen)) { player.sendSystemMessage(Component.literal("§cYou cannot choose that class yet, or you already have a permanent class.")); return 0; } player.sendSystemMessage(Component.literal("§aClass selected: §f" + chosen.name() + "§a. Your three mythic skills are now unlocked.")); ClassWeaponService.grant(player, chosen); showPanel(player); return 1; }
     private int bind(ServerPlayer player, int slot, String skillId) { if (ContentCatalog.routeSkills(classFor(player)).stream().noneMatch(skill -> skill.id().equals(skillId))) { player.sendSystemMessage(Component.literal("§cUnknown skill id.")); return 0; } bindings.computeIfAbsent(player.getUUID(), ignored -> new ConcurrentHashMap<>()).put(slot, skillId); player.sendSystemMessage(Component.literal("§aBound §f" + skillId + " §ato slot §f" + slot + "§a.")); return 1; }
     private int unbind(ServerPlayer player, int slot) { Map<Integer, String> playerBindings = bindings.get(player.getUUID()); if (playerBindings != null) playerBindings.remove(slot); player.sendSystemMessage(Component.literal("§7Cleared skill slot §f" + slot + "§7.")); return 1; }
