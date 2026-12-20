@@ -58,6 +58,7 @@ import java.util.Map;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.Properties;
 import java.util.stream.Collectors;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
@@ -89,6 +90,8 @@ public final class ForgeSoloFabric implements ModInitializer {
     private final Map<UUID, Long> classArenaMissingNoticeAt = new ConcurrentHashMap<>();
     private final Map<UUID, QualityProfile> quality = new ConcurrentHashMap<>();
     private final Map<UUID, ReturnPoint> lastMainWorldPlaces = new ConcurrentHashMap<>();
+    private final Map<UUID, Boolean> mainWorldState = new ConcurrentHashMap<>();
+    private static final Path MAIN_WORLD_RETURN_FILE = Path.of("config", "forge-main-world-returns.properties");
     private final Map<UUID, Long> companionSprintUntil = new ConcurrentHashMap<>();
     private final Map<UUID, Long> companionCrouchUntil = new ConcurrentHashMap<>();
     private ExtremeNightmareService difficulty;
@@ -100,6 +103,7 @@ public final class ForgeSoloFabric implements ModInitializer {
         ForgeSoloSounds.register();
         config = FabricSkillConfig.load();
         adminPolicy = FernAdminPolicy.load();
+        loadLastMainWorldPlaces();
         FernWorldEditGuard.configure(adminPolicy);
         difficulty = new ExtremeNightmareService(loadNightmareMode());
         claims = new ImmutableClaimsService(config.purgeEffectsOnModBuildings());
@@ -143,6 +147,7 @@ public final class ForgeSoloFabric implements ModInitializer {
             UUID id = handler.getPlayer().getUUID();
             music.clear(id);
             lifecycle.onDisconnect(id);
+            mainWorldState.remove(id);
         });
         UseItemCallback.EVENT.register((player, level, hand) -> {
             if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
@@ -339,6 +344,9 @@ public final class ForgeSoloFabric implements ModInitializer {
             if (isMainWorld(player)) {
                 lastMainWorldPlaces.put(player.getUUID(), new ReturnPoint(
                         player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()));
+                mainWorldState.put(player.getUUID(), true);
+            } else if (Boolean.TRUE.equals(mainWorldState.put(player.getUUID(), false))) {
+                saveLastMainWorldPlaces();
             }
         }
         pendingClaims.entrySet().removeIf(entry -> entry.getValue().expiresAtMillis() <= System.currentTimeMillis());
@@ -650,7 +658,7 @@ public final class ForgeSoloFabric implements ModInitializer {
             return BedrockFormService.showMenuPanel(player, action -> panelAction(player, action)) ? 1 : 0;
         }
         if (ServerPlayNetworking.canSend(player, ForgeSoloPayloads.PANEL_OPEN_TYPE)) {
-            String entries = "Skills>skills panel;Quest Board>quests;Class Change>waypoint class;Vendor>forge shop list"
+            String entries = "Skills>skills panel;Quest Board>quests;Escher Dungeon>waypoint dungeon;Class Change>waypoint class;Vendor>forge shop list"
                     + (isMainWorld(player) ? "" : ";Return to Main World>fern return");
             ServerPlayNetworking.send(player, new ForgeSoloPayloads.PanelOpenPayload("MENU|FERN MENU|" + entries));
             return 1;
@@ -658,6 +666,7 @@ public final class ForgeSoloFabric implements ModInitializer {
         player.sendSystemMessage(Component.literal("§2§lFERN MENU §8— §fClick an option"));
         player.sendSystemMessage(clickable("§a[ SKILLS ]", "/skills panel", "Open your clickable skill panel"));
         player.sendSystemMessage(clickable("§3[ QUEST BOARD ]", "/quests", "View your daily quest progress"));
+        player.sendSystemMessage(clickable("§5[ ESCHER DUNGEON ]", "/waypoint dungeon", "Enter the Escher Dungeon"));
         player.sendSystemMessage(clickable("§b[ CLASS CHANGE ]", "/waypoint class", "Travel to the Class Change Arena"));
         player.sendSystemMessage(clickable("§6[ VENDOR ]", "/forge shop list", "Open the Forge Vendor stock"));
         if (!isMainWorld(player)) player.sendSystemMessage(clickable("§e[ RETURN TO MAIN WORLD ]", "/fern return", "Choose Last Seen Place or World Spawn"));
@@ -711,10 +720,60 @@ public final class ForgeSoloFabric implements ModInitializer {
         return 1;
     }
     private boolean teleportWaypoint(ServerPlayer player, String requested) {
-        if (isMainWorld(player)) {
-            lastMainWorldPlaces.put(player.getUUID(), new ReturnPoint(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()));
-        }
+        if (isMainWorld(player)) rememberMainWorldPlace(player);
         return waypoints.teleport(player, requested);
+    }
+    private void rememberMainWorldPlace(ServerPlayer player) {
+        lastMainWorldPlaces.put(player.getUUID(), new ReturnPoint(
+                player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()));
+        mainWorldState.put(player.getUUID(), true);
+        saveLastMainWorldPlaces();
+    }
+    private void loadLastMainWorldPlaces() {
+        if (!Files.isRegularFile(MAIN_WORLD_RETURN_FILE)) return;
+        Properties properties = new Properties();
+        try (var input = Files.newInputStream(MAIN_WORLD_RETURN_FILE)) {
+            properties.load(input);
+            for (String key : properties.stringPropertyNames()) {
+                try {
+                    UUID id = UUID.fromString(key);
+                    String[] values = properties.getProperty(key, "").split(",");
+                    if (values.length != 5) continue;
+                    double x = Double.parseDouble(values[0]);
+                    double y = Double.parseDouble(values[1]);
+                    double z = Double.parseDouble(values[2]);
+                    float yaw = Float.parseFloat(values[3]);
+                    float pitch = Float.parseFloat(values[4]);
+                    if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)
+                            || !Float.isFinite(yaw) || !Float.isFinite(pitch)
+                            || Math.abs(x) > 30_000_000 || Math.abs(z) > 30_000_000
+                            || y < -2048 || y > 4096) continue;
+                    lastMainWorldPlaces.put(id, new ReturnPoint(x, y, z, yaw, pitch));
+                } catch (RuntimeException ignored) { }
+            }
+        } catch (Exception error) {
+            LOGGER.warn("Could not load Fern main-world return locations", error);
+        }
+    }
+    private void saveLastMainWorldPlaces() {
+        try {
+            Files.createDirectories(MAIN_WORLD_RETURN_FILE.getParent());
+            Properties properties = new Properties();
+            lastMainWorldPlaces.forEach((id, point) -> properties.setProperty(id.toString(),
+                    point.x() + "," + point.y() + "," + point.z() + "," + point.yaw() + "," + point.pitch()));
+            Path temporary = MAIN_WORLD_RETURN_FILE.resolveSibling(MAIN_WORLD_RETURN_FILE.getFileName() + ".tmp");
+            try (var output = Files.newOutputStream(temporary)) {
+                properties.store(output, "Fern last main-world player locations");
+            }
+            try {
+                Files.move(temporary, MAIN_WORLD_RETURN_FILE, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
+                Files.move(temporary, MAIN_WORLD_RETURN_FILE, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (Exception error) {
+            LOGGER.warn("Could not save Fern main-world return locations", error);
+        }
     }
     private boolean isMainWorld(ServerPlayer player) {
         return player.level().dimension().identifier().toString().equals("minecraft:overworld");
@@ -779,7 +838,7 @@ public final class ForgeSoloFabric implements ModInitializer {
                 progression.strengthEnhancement(player.getUUID()), action -> panelAction(player, action));
     }
     private void runBedrockMenuCommand(ServerPlayer player, String command) {
-        if (!java.util.Set.of("waypoints", "quests", "arcana", "class", "fern", "fern return",
+        if (!java.util.Set.of("waypoints", "waypoint dungeon", "quests", "arcana", "class", "fern", "fern return",
                 "leaderboard", "fern music", "craftsman").contains(command)) {
             player.sendSystemMessage(Component.literal("§cThat menu action is not available."));
             return;
