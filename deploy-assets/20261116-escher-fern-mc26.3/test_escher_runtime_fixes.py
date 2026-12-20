@@ -224,7 +224,7 @@ class RuntimeFixesRegressionTest(unittest.TestCase):
 
             while pending:
                 function_path = pending.pop()
-                for line in pack.read(function_path).decode("utf-8").splitlines():
+                for line_no, line in enumerate(pack.read(function_path).decode("utf-8").splitlines(), 1):
                     if line.lstrip().startswith("#"):
                         continue
                     for match in function_call.finditer(line):
