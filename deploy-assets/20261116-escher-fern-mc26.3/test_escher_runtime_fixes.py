@@ -162,6 +162,39 @@ class RuntimeFixesRegressionTest(unittest.TestCase):
                         for line in main_lines
                     ))
 
+    def test_active_tid_function_targets_resolve(self) -> None:
+        with zipfile.ZipFile(SOURCE_ARCHIVE) as pack:
+            names = set(pack.namelist())
+            missing: list[str] = []
+            for name in sorted(names):
+                if not name.startswith("data/") or not name.endswith(".mcfunction"):
+                    continue
+                for line_no, line in enumerate(pack.read(name).decode("utf-8").splitlines(), 1):
+                    if line.lstrip().startswith("#"):
+                        continue
+                    for match in re.finditer(r"\\bfunction\\s+(tid:[a-z0-9_./-]+)", line):
+                        target = "data/tid/function/" + match.group(1).split(":", 1)[1] + ".mcfunction"
+                        if target not in names:
+                            missing.append(f"{name}:{line_no} -> {match.group(1)}")
+        self.assertEqual(missing, [], "Unresolved active Escher function calls:\\n" + "\\n".join(missing))
+
+    def test_structure_block_templates_exist(self) -> None:
+        with zipfile.ZipFile(SOURCE_ARCHIVE) as pack:
+            names = set(pack.namelist())
+            missing: list[str] = []
+            structure_name = re.compile(r'\\bname\\s*:\\s*"(?P<id>tid:[a-z0-9_./-]+)"')
+            for name in sorted(names):
+                if not name.endswith(".mcfunction"):
+                    continue
+                for line_no, line in enumerate(pack.read(name).decode("utf-8").splitlines(), 1):
+                    if "structure_block" not in line or line.lstrip().startswith("#"):
+                        continue
+                    for match in structure_name.finditer(line):
+                        target = "data/tid/structure/" + match.group("id").split(":", 1)[1] + ".nbt"
+                        if target not in names:
+                            missing.append(f"{name}:{line_no} -> {match.group('id')}")
+        self.assertEqual(missing, [], "Missing referenced Escher structure templates:\\n" + "\\n".join(missing))
+
     def test_portal_dispatch_and_contact_guard_are_tagged_and_idempotent(self) -> None:
         with tempfile.TemporaryDirectory(prefix="escher-runtime-test-") as temp_dir:
             archive = Path(temp_dir) / "compatible-pack.zip"
