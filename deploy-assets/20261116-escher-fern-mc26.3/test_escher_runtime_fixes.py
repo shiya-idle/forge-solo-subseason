@@ -178,22 +178,74 @@ class RuntimeFixesRegressionTest(unittest.TestCase):
                             missing.append(f"{name}:{line_no} -> {match.group(1)}")
         self.assertEqual(missing, [], "Unresolved active Escher function calls:\n" + "\n".join(missing))
 
-    def test_structure_block_templates_exist(self) -> None:
+    def test_structure_block_templates_exist_on_reachable_generation_paths(self) -> None:
+        function_call = re.compile(r"\bfunction\s+(#?)([a-z0-9_.-]+):([a-z0-9_./-]+)")
+        structure_name = re.compile(r'\bname\s*:\s*"(?P<id>[a-z0-9_.-]+:[a-z0-9_./-]+)"')
         with zipfile.ZipFile(SOURCE_ARCHIVE) as pack:
             names = set(pack.namelist())
-            missing: list[str] = []
-            structure_name = re.compile(r'\bname\s*:\s*"(?P<id>tid:[a-z0-9_./-]+)"')
-            for name in sorted(names):
-                if not name.endswith(".mcfunction"):
+            reachable: set[str] = set()
+            pending: list[str] = []
+
+            def add_function(identifier: str) -> None:
+                if not identifier:
+                    return
+                is_tag = identifier.startswith("#")
+                identifier = identifier.removeprefix("#")
+                namespace, function_id = identifier.split(":", 1)
+                if is_tag:
+                    tag_path = f"data/{namespace}/tags/function/{function_id}.json"
+                    if tag_path not in names:
+                        return
+                    tag = json.loads(pack.read(tag_path))
+                    for value in tag.get("values", []):
+                        add_function(value if isinstance(value, str) else value.get("id", ""))
+                    return
+                function_path = f"data/{namespace}/function/{function_id}.mcfunction"
+                if function_path in names and function_path not in reachable:
+                    reachable.add(function_path)
+                    pending.append(function_path)
+
+            for tag_path in sorted(names):
+                if tag_path.startswith("data/") and "/tags/function/" in tag_path and tag_path.endswith(".json"):
+                    if tag_path.endswith("/tick.json") or tag_path.endswith("/load.json"):
+                        tag = json.loads(pack.read(tag_path))
+                        for value in tag.get("values", []):
+                            add_function(value if isinstance(value, str) else value.get("id", ""))
+
+            for advancement_path in sorted(names):
+                if not advancement_path.startswith("data/") or "/advancement/" not in advancement_path or not advancement_path.endswith(".json"):
                     continue
+                advancement = json.loads(pack.read(advancement_path))
+                reward_function = advancement.get("rewards", {}).get("function")
+                if isinstance(reward_function, str):
+                    add_function(reward_function)
+
+            while pending:
+                function_path = pending.pop()
+                for line in pack.read(function_path).decode("utf-8").splitlines():
+                    if line.lstrip().startswith("#"):
+                        continue
+                    for match in function_call.finditer(line):
+                        add_function(("#" if match.group(1) else "") + match.group(2) + ":" + match.group(3))
+
+            missing: list[str] = []
+            for name in sorted(reachable):
                 for line_no, line in enumerate(pack.read(name).decode("utf-8").splitlines(), 1):
                     if "structure_block" not in line or line.lstrip().startswith("#"):
                         continue
                     for match in structure_name.finditer(line):
-                        target = "data/tid/structure/" + match.group("id").split(":", 1)[1] + ".nbt"
+                        namespace, structure_id = match.group("id").split(":", 1)
+                        target = f"data/{namespace}/structure/{structure_id}.nbt"
                         if target not in names:
                             missing.append(f"{name}:{line_no} -> {match.group('id')}")
-        self.assertEqual(missing, [], "Missing referenced Escher structure templates:\n" + "\n".join(missing))
+
+            # These two 1.16-era helpers remain in the ZIP but are not reachable
+            # from current tick/load roots or advancement rewards.
+            self.assertNotIn("data/tid/function/dungeon/infernal/select_factory.mcfunction", reachable)
+            self.assertNotIn("data/tid/function/dungeon/sin/generate_chambers_entrance.mcfunction", reachable)
+
+        self.assertTrue(reachable, "No Escher functions were discovered from datapack entry points")
+        self.assertEqual(missing, [], "Missing reachable Escher structure templates:\n" + "\n".join(missing))
 
     def test_portal_dispatch_and_contact_guard_are_tagged_and_idempotent(self) -> None:
         with tempfile.TemporaryDirectory(prefix="escher-runtime-test-") as temp_dir:
