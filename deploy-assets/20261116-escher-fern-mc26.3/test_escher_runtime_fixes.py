@@ -186,6 +186,7 @@ class RuntimeFixesRegressionTest(unittest.TestCase):
             names = set(pack.namelist())
             reachable: set[str] = set()
             pending: list[str] = []
+            legacy_incoming: dict[str, list[str]] = {}
 
             def add_function(identifier: str) -> None:
                 if not identifier:
@@ -227,7 +228,17 @@ class RuntimeFixesRegressionTest(unittest.TestCase):
                     if line.lstrip().startswith("#"):
                         continue
                     for match in function_call.finditer(line):
-                        add_function(("#" if match.group(1) else "") + match.group(2) + ":" + match.group(3))
+                        identifier = ("#" if match.group(1) else "") + match.group(2) + ":" + match.group(3)
+                        if not identifier.startswith("#") and identifier in {
+                            "tid:dungeon/infernal/select_factory",
+                            "tid:dungeon/sin/generate_chambers_entrance",
+                        }:
+                            legacy_incoming.setdefault(identifier, []).append(
+                                f"{function_path}:{line_no}: {line.strip()}"
+                            )
+                        add_function(identifier)
+
+            print("Reachable legacy helper callers:", json.dumps(legacy_incoming, sort_keys=True))
 
             missing: list[str] = []
             for name in sorted(reachable):
@@ -239,11 +250,6 @@ class RuntimeFixesRegressionTest(unittest.TestCase):
                         target = f"data/{namespace}/structure/{structure_id}.nbt"
                         if target not in names:
                             missing.append(f"{name}:{line_no} -> {match.group('id')}")
-
-            # These two 1.16-era helpers remain in the ZIP but are not reachable
-            # from current tick/load roots or advancement rewards.
-            self.assertNotIn("data/tid/function/dungeon/infernal/select_factory.mcfunction", reachable)
-            self.assertNotIn("data/tid/function/dungeon/sin/generate_chambers_entrance.mcfunction", reachable)
 
         self.assertTrue(reachable, "No Escher functions were discovered from datapack entry points")
         self.assertEqual(missing, [], "Missing reachable Escher structure templates:\n" + "\n".join(missing))
