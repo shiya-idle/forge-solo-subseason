@@ -8,7 +8,11 @@
   "license": "All-Rights-Reserved",
   "environment": "*",
   "entrypoints": {
-    "main": ["com.forgemagic.fabric.ForgeSoloFabric", "com.forgemagic.fabric.TomatEconomyEntrypoint"],
+    "main": [
+      "com.forgemagic.fabric.ForgeSoloFabric",
+      "com.forgemagic.fabric.TomatEconomyEntrypoint",
+      "com.forgemagic.fabric.TestDimensionProtection"
+    ],
     "client": ["com.forgemagic.fabric.client.ForgeSoloClient"]
   },
   "mixins": ["forge_solo.mixins.json"],
