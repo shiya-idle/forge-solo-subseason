@@ -1,0 +1,48 @@
+package com.forgemagic.fabric;
+
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.fabricmc.api.ModInitializer;
+import net.minecraft.world.InteractionResult;
+
+import java.util.Set;
+
+/**
+ * Read-only protection for the two imported map-preview dimensions.
+ * Blocks all player block breaking, block/item use, placement, and entity interaction.
+ */
+public final class TestDimensionProtection implements ModInitializer {
+    private static final Set<String> PROTECTED_DIMENSIONS = Set.of(
+            "fern:forge_village_test",
+            "fern:forge_christmas_test"
+    );
+
+    @Override
+    public void onInitialize() {
+        AttackBlockCallback.EVENT.register((player, world, hand, pos, direction) ->
+                isProtected(world) ? InteractionResult.FAIL : InteractionResult.PASS);
+
+        PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) ->
+                !isProtected(world));
+
+        UseBlockCallback.EVENT.register((player, world, hand, hit) ->
+                isProtected(world) ? InteractionResult.FAIL : InteractionResult.PASS);
+
+        UseItemCallback.EVENT.register((player, world, hand) ->
+                isProtected(world) ? InteractionResult.FAIL : InteractionResult.PASS);
+
+        UseEntityCallback.EVENT.register((player, world, hand, entity, hit) ->
+                isProtected(world) ? InteractionResult.FAIL : InteractionResult.PASS);
+
+        AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) ->
+                isProtected(world) ? InteractionResult.FAIL : InteractionResult.PASS);
+    }
+
+    private static boolean isProtected(net.minecraft.world.level.Level world) {
+        return PROTECTED_DIMENSIONS.contains(world.dimension().identifier().toString());
+    }
+}
