@@ -27,6 +27,8 @@ import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.MutableComponent;
@@ -696,11 +698,17 @@ public final class ForgeSoloFabric implements ModInitializer {
         if (server == null || !isMainWorld(player)) {
             ServerLevel overworld = server == null ? null : server.overworld();
             if (overworld == null) return 0;
-            if (!player.teleportTo(overworld, point.x(), point.y(), point.z(), Set.of(), point.yaw(), point.pitch(), false)) {
+            BlockPos safe = findSafeMainWorldLanding(overworld, point.x(), point.y(), point.z());
+            if (safe == null) {
+                player.sendSystemMessage(Component.literal("§cYour saved Last Seen Place is no longer safe or loaded. Use §f/fern return spawn§c instead."));
+                return 0;
+            }
+            if (!player.teleportTo(overworld, safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5,
+                    Set.of(), point.yaw(), point.pitch(), false)) {
                 player.sendSystemMessage(Component.literal("§cThe server rejected the Last Seen Place teleport."));
                 return 0;
             }
-            player.sendSystemMessage(Component.literal("§aReturned to your Last Seen Place in the main world."));
+            player.sendSystemMessage(Component.literal("§aReturned safely to your Last Seen Place in the main world."));
             return 1;
         }
         return 0;
@@ -711,13 +719,46 @@ public final class ForgeSoloFabric implements ModInitializer {
         ServerLevel overworld = server.overworld();
         var respawn = overworld.getRespawnData();
         var spawn = respawn.pos();
-        if (!player.teleportTo(overworld, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5,
+        BlockPos safe = findSafeMainWorldLanding(overworld, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5);
+        if (safe == null) {
+            player.sendSystemMessage(Component.literal("§cThe main-world spawn has no safe loaded landing nearby. No teleport was performed."));
+            return 0;
+        }
+        if (!player.teleportTo(overworld, safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5,
                 Set.of(), respawn.yaw(), respawn.pitch(), false)) {
             player.sendSystemMessage(Component.literal("§cThe server rejected the main-world spawn teleport."));
             return 0;
         }
-        player.sendSystemMessage(Component.literal("§aReturned to the main-world spawn."));
+        player.sendSystemMessage(Component.literal("§aReturned safely to the main-world spawn."));
         return 1;
+    }
+    private BlockPos findSafeMainWorldLanding(ServerLevel level, double x, double y, double z) {
+        BlockPos origin = BlockPos.containing(x, y, z);
+        int[] verticalOffsets = {0, 1, -1, 2, -2, 3, -3};
+        for (int radius = 0; radius <= 4; radius++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                    for (int dy : verticalOffsets) {
+                        BlockPos feet = origin.offset(dx, dy, dz);
+                        BlockPos floor = feet.below();
+                        BlockPos head = feet.above();
+                        if (!level.hasChunkAt(floor) || !level.hasChunkAt(head)) continue;
+                        var floorState = level.getBlockState(floor);
+                        if (!floorState.isFaceSturdy(level, floor, Direction.UP)
+                                || !floorState.getFluidState().isEmpty()) continue;
+                        var feetState = level.getBlockState(feet);
+                        var headState = level.getBlockState(head);
+                        if (!feetState.getCollisionShape(level, feet).isEmpty()
+                                || !headState.getCollisionShape(level, head).isEmpty()
+                                || !feetState.getFluidState().isEmpty()
+                                || !headState.getFluidState().isEmpty()) continue;
+                        return feet;
+                    }
+                }
+            }
+        }
+        return null;
     }
     private boolean teleportWaypoint(ServerPlayer player, String requested) {
         if (isMainWorld(player)) rememberMainWorldPlace(player);
