@@ -12,13 +12,14 @@ import net.minecraft.world.InteractionResult;
 import java.util.Set;
 
 /**
- * Read-only protection for the two imported map-preview dimensions.
+ * Read-only protection for the imported map-preview dimensions and Class Change Arena.
  * Blocks all player block breaking, block/item use, placement, and entity interaction.
  */
 public final class TestDimensionProtection implements ModInitializer {
     private static final Set<String> PROTECTED_DIMENSIONS = Set.of(
             "fern:forge_village_test",
-            "fern:forge_christmas_test"
+            "fern:forge_christmas_test",
+            "fern:forge_class_arena"
     );
 
     @Override
