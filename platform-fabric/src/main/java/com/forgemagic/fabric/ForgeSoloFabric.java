@@ -215,7 +215,9 @@ public final class ForgeSoloFabric implements ModInitializer {
                                                     StringArgumentType.getString(ctx, "target"),
                                                     StringArgumentType.getString(ctx, "item"))))))
                     .then(Commands.literal("freebie")
-                            .executes(ctx -> FernAdminPanel.freebie(ctx.getSource().getPlayerOrException())));
+                            .executes(ctx -> FernAdminPanel.requestFreebie(ctx.getSource().getPlayerOrException()))
+                            .then(Commands.literal("confirm")
+                                    .executes(ctx -> FernAdminPanel.freebie(ctx.getSource().getPlayerOrException()))));
             dispatcher.register(Commands.literal("fern").then(adminPanelCommand));
             dispatcher.register(Commands.literal("fern").then(Commands.literal("companion")
                     .then(Commands.literal("pair").executes(ctx -> issueCompanionPairing(ctx.getSource().getPlayerOrException())))
