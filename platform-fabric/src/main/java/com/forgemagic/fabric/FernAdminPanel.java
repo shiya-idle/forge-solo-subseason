@@ -1,0 +1,117 @@
+package com.forgemagic.fabric;
+
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+import java.util.List;
+import java.util.Map;
+
+/** Small operator-only, server-authoritative item and freebie panel. */
+public final class FernAdminPanel {
+    private static final Map<String, Item> ITEMS = Map.of(
+            "diamond", Items.DIAMOND,
+            "emerald", Items.EMERALD,
+            "iron", Items.IRON_INGOT,
+            "gold", Items.GOLD_INGOT,
+            "bread", Items.BREAD,
+            "golden_apple", Items.GOLDEN_APPLE
+    );
+
+    private FernAdminPanel() { }
+
+    public static boolean allowed(ServerPlayer player) {
+        return player != null && (player.level().getServer().getPlayerList().isOp(player.nameAndId())
+                || ForgeSoloFabric.adminPolicyAllows(player));
+    }
+
+    public static int open(ServerPlayer admin) {
+        if (!allowed(admin)) return denied(admin);
+        var players = admin.level().getServer().getPlayerList().getPlayers();
+        if (BedrockCompatibility.isBedrockPlayer(admin.getUUID())) {
+            List<String> names = players.stream().map(ServerPlayer::getName).map(Component::getString).toList();
+            var labels = new java.util.ArrayList<>(names);
+            labels.add("FREEBIE FOR EVERYONE");
+            labels.add("CLOSE");
+            return BedrockFormService.showButtons(admin, "FERN ADMIN PANEL",
+                    "Operator tools · grants are recorded in the server log.", labels, index -> {
+                        if (!allowed(admin)) { denied(admin); return; }
+                        if (index < names.size()) chooseItem(admin, names.get(index));
+                        else if (index == names.size()) confirmFreebie(admin);
+                    }) ? 1 : 0;
+        }
+        admin.sendSystemMessage(Component.literal("§6§lFERN ADMIN PANEL §8— §7Operator"));
+        for (ServerPlayer target : players) {
+            String name = target.getName().getString();
+            admin.sendSystemMessage(Component.literal("§e[ GIVE TO " + name + " ]")
+                    .withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand("/fern admin give " + name + " diamond"))));
+        }
+        admin.sendSystemMessage(Component.literal("§a[ FREEBIE FOR EVERYONE ]")
+                .withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand("/fern admin freebie"))));
+        admin.sendSystemMessage(Component.literal("§7Use /fern admin give <online-player> <diamond|emerald|iron|gold|bread|golden_apple>"));
+        return 1;
+    }
+
+    private static void chooseItem(ServerPlayer admin, String target) {
+        List<String> items = List.of("diamond", "emerald", "iron", "gold", "bread", "golden_apple");
+        BedrockFormService.showButtons(admin, "GIVE ITEM · " + target,
+                "Choose an item. Each grant gives 16 items (golden apples: 4).",
+                items, index -> {
+                    if (allowed(admin) && index >= 0 && index < items.size()) give(admin, target, items.get(index));
+                });
+    }
+
+    public static int give(ServerPlayer admin, String targetName, String itemName) {
+        if (!allowed(admin)) return denied(admin);
+        Item item = ITEMS.get(itemName.toLowerCase(java.util.Locale.ROOT));
+        ServerPlayer target = admin.level().getServer().getPlayerList().getPlayerByName(targetName);
+        if (item == null || target == null) {
+            admin.sendSystemMessage(Component.literal("§cUnknown item or player is offline."));
+            return 0;
+        }
+        int amount = item == Items.GOLDEN_APPLE ? 4 : 16;
+        grant(target, item, amount);
+        ForgeSoloFabric.LOGGER.info("Admin grant: operator={} target={} item={} amount={}",
+                admin.getGameProfile().name(), target.getGameProfile().name(), itemName, amount);
+        admin.sendSystemMessage(Component.literal("§aGranted " + amount + " " + itemName + " to " + target.getName().getString() + "."));
+        target.sendSystemMessage(Component.literal("§aAn administrator granted you " + amount + " " + itemName + "."));
+        return 1;
+    }
+
+    private static void confirmFreebie(ServerPlayer admin) {
+        BedrockFormService.showButtons(admin, "CONFIRM SERVER FREEBIE",
+                "This gives every online player 16 bread, 8 iron ingots and 2 golden apples.",
+                List.of("CONFIRM FREEBIE", "CANCEL"), index -> {
+                    if (index == 0 && allowed(admin)) freebie(admin);
+                    else open(admin);
+                });
+    }
+
+    public static int freebie(ServerPlayer admin) {
+        if (!allowed(admin)) return denied(admin);
+        var players = admin.level().getServer().getPlayerList().getPlayers();
+        for (ServerPlayer target : players) {
+            grant(target, Items.BREAD, 16);
+            grant(target, Items.IRON_INGOT, 8);
+            grant(target, Items.GOLDEN_APPLE, 2);
+            target.sendSystemMessage(Component.literal("§aFern server freebie: 16 bread, 8 iron and 2 golden apples."));
+        }
+        ForgeSoloFabric.LOGGER.info("Admin freebie: operator={} recipients={}",
+                admin.getGameProfile().name(), players.size());
+        admin.sendSystemMessage(Component.literal("§aFreebie sent to " + players.size() + " online players."));
+        return 1;
+    }
+
+    private static void grant(ServerPlayer target, Item item, int amount) {
+        ItemStack stack = new ItemStack(item, amount);
+        if (!target.getInventory().add(stack)) target.drop(stack, false, net.minecraft.util.Prediction.SERVER_ONLY);
+    }
+
+    private static int denied(ServerPlayer player) {
+        if (player != null) player.sendSystemMessage(Component.literal("§cOperator permission required."));
+        return 0;
+    }
+}
