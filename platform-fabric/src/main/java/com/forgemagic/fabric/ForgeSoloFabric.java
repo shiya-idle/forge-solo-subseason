@@ -206,6 +206,17 @@ public final class ForgeSoloFabric implements ModInitializer {
             var questNpcCommand = Commands.literal("questnpc").requires(adminCommand)
                     .then(Commands.literal("spawn").executes(ctx -> { questBoard.spawnNpc(ctx.getSource().getPlayerOrException()); return 1; }));
             dispatcher.register(Commands.literal("fern").then(mobCommand).then(questNpcCommand));
+            var adminPanelCommand = Commands.literal("admin").requires(adminCommand)
+                    .executes(ctx -> FernAdminPanel.open(ctx.getSource().getPlayerOrException()))
+                    .then(Commands.literal("give")
+                            .then(Commands.argument("target", StringArgumentType.word())
+                                    .then(Commands.argument("item", StringArgumentType.word())
+                                            .executes(ctx -> FernAdminPanel.give(ctx.getSource().getPlayerOrException(),
+                                                    StringArgumentType.getString(ctx, "target"),
+                                                    StringArgumentType.getString(ctx, "item"))))))
+                    .then(Commands.literal("freebie")
+                            .executes(ctx -> FernAdminPanel.freebie(ctx.getSource().getPlayerOrException())));
+            dispatcher.register(Commands.literal("fern").then(adminPanelCommand));
             dispatcher.register(Commands.literal("fern").then(Commands.literal("companion")
                     .then(Commands.literal("pair").executes(ctx -> issueCompanionPairing(ctx.getSource().getPlayerOrException())))
                     .then(Commands.literal("revoke").executes(ctx -> revokeCompanionAccess(ctx.getSource().getPlayerOrException())))));
