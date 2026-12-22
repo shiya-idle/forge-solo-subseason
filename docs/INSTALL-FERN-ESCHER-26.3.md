@@ -31,10 +31,16 @@ With the server stopped, create a backup (adjust the world folder name if needed
 tar -czf "$HOME/minecraft-before-escher-$(date +%Y%m%d-%H%M%S).tar.gz" -C "$SERVER_DIR" world server.properties mods
 ```
 
-Install the mod JAR, the core datapack, and the Infernal structure companion datapack (Minecraft accepts each datapack ZIP directly in `datapacks/`):
+Install the mod JAR and core datapack from the existing release bundle:
 
 ```bash
-install -D "$BUNDLE/mods/forge-solo-subseason-mc26.3-escher-compatible.jar" "$SERVER_DIR/mods/forge-solo-subseason-mc26.3-escher-compatible.jar" && install -D "$BUNDLE/datapacks/escher-fern-compatible-mc26.3.zip" "$WORLD_DIR/datapacks/escher-fern-compatible-mc26.3.zip" && install -D "$BUNDLE/datapacks/escher-infernal-structures-26.3.zip" "$WORLD_DIR/datapacks/escher-infernal-structures-26.3.zip"
+install -D "$BUNDLE/mods/forge-solo-subseason-mc26.3-escher-compatible.jar" "$SERVER_DIR/mods/forge-solo-subseason-mc26.3-escher-compatible.jar" && install -D "$BUNDLE/datapacks/escher-fern-compatible-mc26.3.zip" "$WORLD_DIR/datapacks/escher-fern-compatible-mc26.3.zip"
+```
+
+The existing release bundle predates the factory-template repair. Download the new companion datapack from the exact repository commit that contains the fix:
+
+```bash
+install -d "$WORLD_DIR/datapacks" && curl -fL --retry 3 "https://raw.githubusercontent.com/shiya-dev/forge-solo-subseason/efd2c4be12bca053952761c72f537804859d8e3e/deploy-assets/20261116-escher-fern-mc26.3/escher-infernal-structures-26.3.zip" -o "$WORLD_DIR/datapacks/escher-infernal-structures-26.3.zip" && unzip -t "$WORLD_DIR/datapacks/escher-infernal-structures-26.3.zip"
 ```
 
 Ensure command blocks are enabled and online authentication is on for a public server; this one-line command updates or appends both settings:

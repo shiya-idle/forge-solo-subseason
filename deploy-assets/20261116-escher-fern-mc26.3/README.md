@@ -5,7 +5,7 @@ This directory contains the Escher core datapack, its required Infernal structur
 ## Files
 
 - `escher-fern-compatible-mc26.3.zip` — core datapack; `pack.mcmeta` is at the ZIP root.
-- `escher-infernal-structures-26.3.zip` — companion datapack with the nine authentic legacy Infernal factory base templates. Enable it alongside the core datapack.
+- `escher-infernal-structures-26.3.zip` — companion datapack with the nine authentic legacy Infernal factory base templates. Enable it alongside the core datapack. The older published release bundle does not contain this file; download it from the [fix commit](https://github.com/shiya-dev/forge-solo-subseason/blob/efd2c4be12bca053952761c72f537804859d8e3e/deploy-assets/20261116-escher-fern-mc26.3/escher-infernal-structures-26.3.zip).
 - `port_escher_26_3.py` — repeatable schema and command migration, Fern compatibility adjustments, and active function-reference audit.
 - `escher_runtime_fixes.py` — idempotent Layer 1 entry, stable portal identity/routing, and vanilla-dimension return patcher. The migration script runs it automatically; it can also patch an extracted datapack directory or ZIP directly.
 - `test_escher_runtime_fixes.py` — standard-library regression tests for portal tag transforms, fail-closed legacy-marker upgrade handling, dispatch ordering, contact guard, repeat-patch idempotence, and Finale pad/trigger geometry.
