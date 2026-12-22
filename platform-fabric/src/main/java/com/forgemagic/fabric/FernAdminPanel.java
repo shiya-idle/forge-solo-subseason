@@ -143,8 +143,9 @@ public final class FernAdminPanel {
             grant(target, Items.GOLDEN_APPLE, 2);
             target.sendSystemMessage(Component.literal("§aFern server freebie: 16 bread, 8 iron and 2 golden apples."));
         }
-        ForgeSoloFabric.LOGGER.info("Admin freebie: operator={} recipients={}",
-                admin.getName().getString(), players.size());
+        ForgeSoloFabric.LOGGER.info("Admin freebie: operator={} operatorUuid={} recipients={} recipientUuids={}",
+                admin.getName().getString(), admin.getUUID(), players.size(),
+                players.stream().map(player -> player.getUUID().toString()).toList());
         admin.sendSystemMessage(Component.literal("§aFreebie sent to " + players.size() + " online players."));
         return 1;
     }
