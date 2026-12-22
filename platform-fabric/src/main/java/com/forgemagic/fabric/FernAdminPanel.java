@@ -112,7 +112,6 @@ public final class FernAdminPanel {
     }
 
     public static int freebie(ServerPlayer admin) {
-        if (!allowed(admin)) return denied(admin);\n        admin.sendSystemMessage(Component.literal("§c[ CONFIRM SERVER FREEBIE ]")\n                .withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand("/fern admin freebie confirm"))));\n        admin.sendSystemMessage(Component.literal("§7This grants all online players 16 bread, 8 iron and 2 golden apples."));\n        return 1;\n    }\n\n    public static int freebie(ServerPlayer admin) {
         if (!allowed(admin)) return denied(admin);
         var players = admin.level().getServer().getPlayerList().getPlayers();
         for (ServerPlayer target : players) {
