@@ -25,7 +25,7 @@ public final class FernAdminPanel {
 
     public static boolean allowed(ServerPlayer player) {
         return player != null && (player.level().getServer().getPlayerList().isOp(player.nameAndId())
-                || ForgeSoloFabric.adminPolicyAllows(player));
+                );
     }
 
     public static int open(ServerPlayer admin) {
@@ -75,7 +75,7 @@ public final class FernAdminPanel {
         int amount = item == Items.GOLDEN_APPLE ? 4 : 16;
         grant(target, item, amount);
         ForgeSoloFabric.LOGGER.info("Admin grant: operator={} target={} item={} amount={}",
-                admin.getGameProfile().name(), target.getGameProfile().name(), itemName, amount);
+                admin.getName().getString(), target.getName().getString(), itemName, amount);
         admin.sendSystemMessage(Component.literal("§aGranted " + amount + " " + itemName + " to " + target.getName().getString() + "."));
         target.sendSystemMessage(Component.literal("§aAn administrator granted you " + amount + " " + itemName + "."));
         return 1;
@@ -100,7 +100,7 @@ public final class FernAdminPanel {
             target.sendSystemMessage(Component.literal("§aFern server freebie: 16 bread, 8 iron and 2 golden apples."));
         }
         ForgeSoloFabric.LOGGER.info("Admin freebie: operator={} recipients={}",
-                admin.getGameProfile().name(), players.size());
+                admin.getName().getString(), players.size());
         admin.sendSystemMessage(Component.literal("§aFreebie sent to " + players.size() + " online players."));
         return 1;
     }
