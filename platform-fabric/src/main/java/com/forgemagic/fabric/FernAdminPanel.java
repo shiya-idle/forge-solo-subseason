@@ -45,8 +45,13 @@ public final class FernAdminPanel {
         admin.sendSystemMessage(Component.literal("§6§lFERN ADMIN PANEL §8— §7Operator"));
         for (ServerPlayer target : players) {
             String name = target.getName().getString();
-            admin.sendSystemMessage(Component.literal("§e[ GIVE TO " + name + " ]")
-                    .withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand("/fern admin give " + name + " diamond"))));
+            admin.sendSystemMessage(Component.literal("§e" + name + " §8— choose a grant:"));
+            for (String item : ITEMS.keySet().stream().sorted().toList()) {
+                int amount = item.equals("golden_apple") ? 4 : 16;
+                admin.sendSystemMessage(Component.literal("  §a[ " + item + " ×" + amount + " ]")
+                        .withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand(
+                                "/fern admin give " + name + " " + item + " " + amount))));
+            }
         }
         admin.sendSystemMessage(Component.literal("§a[ FREEBIE FOR EVERYONE ]")
                 .withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand("/fern admin freebie"))));
