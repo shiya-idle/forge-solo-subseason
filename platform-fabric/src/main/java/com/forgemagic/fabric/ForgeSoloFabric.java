@@ -220,7 +220,12 @@ public final class ForgeSoloFabric implements ModInitializer {
                                     .then(Commands.argument("item", StringArgumentType.word())
                                             .executes(ctx -> FernAdminPanel.give(ctx.getSource().getPlayerOrException(),
                                                     StringArgumentType.getString(ctx, "target"),
-                                                    StringArgumentType.getString(ctx, "item"))))))
+                                                    StringArgumentType.getString(ctx, "item")))
+                                            .then(Commands.argument("amount", IntegerArgumentType.integer(1, 2304))
+                                                    .executes(ctx -> FernAdminPanel.give(ctx.getSource().getPlayerOrException(),
+                                                            StringArgumentType.getString(ctx, "target"),
+                                                            StringArgumentType.getString(ctx, "item"),
+                                                            IntegerArgumentType.getInteger(ctx, "amount")))))))
                     .then(Commands.literal("freebie")
                             .executes(ctx -> FernAdminPanel.requestFreebie(ctx.getSource().getPlayerOrException()))
                             .then(Commands.literal("confirm")
