@@ -50,14 +50,14 @@ public final class FernAdminPanel {
         }
         admin.sendSystemMessage(Component.literal("§a[ FREEBIE FOR EVERYONE ]")
                 .withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand("/fern admin freebie"))));
-        admin.sendSystemMessage(Component.literal("§7Use /fern admin give <online-player> <diamond|emerald|iron|gold|bread|golden_apple>"));
+        admin.sendSystemMessage(Component.literal("§7Use /fern admin give <online-player> <item> [amount] (1–2304)."));
         return 1;
     }
 
     private static void chooseItem(ServerPlayer admin, String target) {
         List<String> items = List.of("diamond", "emerald", "iron", "gold", "bread", "golden_apple");
         BedrockFormService.showButtons(admin, "GIVE ITEM · " + target,
-                "Choose an item. Each grant gives 16 items (golden apples: 4).",
+                "Choose an item, then choose the quantity.",
                 items, index -> {
                     if (allowed(admin) && index >= 0 && index < items.size()) chooseAmount(admin, target, items.get(index));
                 });
@@ -103,7 +103,16 @@ public final class FernAdminPanel {
                 });
     }
 
-    public static int requestFreebie(ServerPlayer admin) {\n        if (!allowed(admin)) return denied(admin);\n        admin.sendSystemMessage(Component.literal("§c[ CONFIRM SERVER FREEBIE ]")\n                .withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand("/fern admin freebie confirm"))));\n        admin.sendSystemMessage(Component.literal("§7This grants all online players 16 bread, 8 iron and 2 golden apples."));\n        return 1;\n    }\n\n    public static int freebie(ServerPlayer admin) {
+    public static int requestFreebie(ServerPlayer admin) {
+        if (!allowed(admin)) return denied(admin);
+        admin.sendSystemMessage(Component.literal("§c[ CONFIRM SERVER FREEBIE ]")
+                .withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand("/fern admin freebie confirm"))));
+        admin.sendSystemMessage(Component.literal("§7This grants all online players 16 bread, 8 iron and 2 golden apples."));
+        return 1;
+    }
+
+    public static int freebie(ServerPlayer admin) {
+        if (!allowed(admin)) return denied(admin);\n        admin.sendSystemMessage(Component.literal("§c[ CONFIRM SERVER FREEBIE ]")\n                .withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand("/fern admin freebie confirm"))));\n        admin.sendSystemMessage(Component.literal("§7This grants all online players 16 bread, 8 iron and 2 golden apples."));\n        return 1;\n    }\n\n    public static int freebie(ServerPlayer admin) {
         if (!allowed(admin)) return denied(admin);
         var players = admin.level().getServer().getPlayerList().getPlayers();
         for (ServerPlayer target : players) {
