@@ -11,7 +11,8 @@ import java.nio.file.Path;
 import java.math.BigInteger;
 import java.util.Map;
 
-/** Server-side grants keyed by Floodgate XUID, never by a mutable username. */
+/** Server-side grants keyed by Floodgate XUID, never by a mutable username.
+ * Fern operator grants unlock Fern's own admin tools; they never grant Minecraft OP. */
 public final class FernAdminPolicy {
     private final Map<String, Object> grants;
 
@@ -65,9 +66,9 @@ public final class FernAdminPolicy {
     public int skillLevel(ServerPlayer player) { return integer(grant(player), "skill-level", 1, 1, 25); }
 
     public void apply(MinecraftServer server, ServerPlayer player) {
-        if (isOperator(player) && !server.getPlayerList().isOp(player.nameAndId())) {
-            server.getPlayerList().op(player.nameAndId());
-            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§6Fern admin access enabled for your verified Bedrock XUID."));
+        if (isOperator(player)) {
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                    "§6Fern admin access enabled for your verified Bedrock XUID. Minecraft OP is not required."));
         }
     }
 
