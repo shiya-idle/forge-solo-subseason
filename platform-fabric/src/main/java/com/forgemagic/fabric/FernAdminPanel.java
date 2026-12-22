@@ -31,15 +31,16 @@ public final class FernAdminPanel {
         if (!allowed(admin)) return denied(admin);
         var players = admin.level().getServer().getPlayerList().getPlayers();
         if (BedrockCompatibility.isBedrockPlayer(admin.getUUID())) {
-            List<String> names = players.stream().map(ServerPlayer::getName).map(Component::getString).toList();
+            List<ServerPlayer> targets = List.copyOf(players);
+            List<String> names = targets.stream().map(ServerPlayer::getName).map(Component::getString).toList();
             var labels = new java.util.ArrayList<>(names);
             labels.add("FREEBIE FOR EVERYONE");
             labels.add("CLOSE");
             return BedrockFormService.showButtons(admin, "FERN ADMIN PANEL",
                     "Operator tools · grants are recorded in the server log.", labels, index -> {
                         if (!allowed(admin)) { denied(admin); return; }
-                        if (index < names.size()) chooseItem(admin, names.get(index));
-                        else if (index == names.size()) confirmFreebie(admin);
+                        if (index >= 0 && index < targets.size()) chooseItem(admin, targets.get(index).getUUID());
+                        else if (index == targets.size()) confirmFreebie(admin);
                     }) ? 1 : 0;
         }
         admin.sendSystemMessage(Component.literal("§6§lFERN ADMIN PANEL §8— §7Operator"));
@@ -59,21 +60,27 @@ public final class FernAdminPanel {
         return 1;
     }
 
-    private static void chooseItem(ServerPlayer admin, String target) {
+    private static void chooseItem(ServerPlayer admin, java.util.UUID targetId) {
+        ServerPlayer target = admin.level().getServer().getPlayerList().getPlayer(targetId);
+        if (target == null) {
+            admin.sendSystemMessage(Component.literal("§cThat player is no longer online."));
+            return;
+        }
+        String targetName = target.getName().getString();
         List<String> items = List.of("diamond", "emerald", "iron", "gold", "bread", "golden_apple");
-        BedrockFormService.showButtons(admin, "GIVE ITEM · " + target,
+        BedrockFormService.showButtons(admin, "GIVE ITEM · " + targetName,
                 "Choose an item, then choose the quantity.",
                 items, index -> {
-                    if (allowed(admin) && index >= 0 && index < items.size()) chooseAmount(admin, target, items.get(index));
+                    if (allowed(admin) && index >= 0 && index < items.size()) chooseAmount(admin, targetId, items.get(index));
                 });
     }
 
-    private static void chooseAmount(ServerPlayer admin, String target, String itemName) {
+    private static void chooseAmount(ServerPlayer admin, java.util.UUID targetId, String itemName) {
         List<String> amounts = List.of("1", "16", "64");
         BedrockFormService.showButtons(admin, "QUANTITY · " + itemName,
                 "Choose the amount to grant.", List.of("1 ITEM", "16 ITEMS", "64 ITEMS"), index -> {
                     if (allowed(admin) && index >= 0 && index < amounts.size()) {
-                        give(admin, target, itemName, Integer.parseInt(amounts.get(index)));
+                        give(admin, targetId, itemName, Integer.parseInt(amounts.get(index)));
                     }
                 });
     }
@@ -87,13 +94,24 @@ public final class FernAdminPanel {
         if (!allowed(admin)) return denied(admin);
         Item item = ITEMS.get(itemName.toLowerCase(java.util.Locale.ROOT));
         ServerPlayer target = admin.level().getServer().getPlayerList().getPlayerByName(targetName);
+        return grantTo(admin, target, itemName, item, amount);
+    }
+
+    private static int give(ServerPlayer admin, java.util.UUID targetId, String itemName, int amount) {
+        if (!allowed(admin)) return denied(admin);
+        Item item = ITEMS.get(itemName.toLowerCase(java.util.Locale.ROOT));
+        ServerPlayer target = admin.level().getServer().getPlayerList().getPlayer(targetId);
+        return grantTo(admin, target, itemName, item, amount);
+    }
+
+    private static int grantTo(ServerPlayer admin, ServerPlayer target, String itemName, Item item, int amount) {
         if (item == null || target == null || amount < 1 || amount > 2304) {
             admin.sendSystemMessage(Component.literal("§cUnknown item/player or invalid amount (1–2304)."));
             return 0;
         }
         grant(target, item, amount);
-        ForgeSoloFabric.LOGGER.info("Admin grant: operator={} target={} item={} amount={}",
-                admin.getName().getString(), target.getName().getString(), itemName, amount);
+        ForgeSoloFabric.LOGGER.info("Admin grant: operator={} operatorUuid={} target={} targetUuid={} item={} amount={}",
+                admin.getName().getString(), admin.getUUID(), target.getName().getString(), target.getUUID(), itemName, amount);
         admin.sendSystemMessage(Component.literal("§aGranted " + amount + " " + itemName + " to " + target.getName().getString() + "."));
         target.sendSystemMessage(Component.literal("§aAn administrator granted you " + amount + " " + itemName + "."));
         return 1;
