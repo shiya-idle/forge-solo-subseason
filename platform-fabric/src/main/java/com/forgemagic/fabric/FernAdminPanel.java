@@ -59,19 +59,33 @@ public final class FernAdminPanel {
         BedrockFormService.showButtons(admin, "GIVE ITEM · " + target,
                 "Choose an item. Each grant gives 16 items (golden apples: 4).",
                 items, index -> {
-                    if (allowed(admin) && index >= 0 && index < items.size()) give(admin, target, items.get(index));
+                    if (allowed(admin) && index >= 0 && index < items.size()) chooseAmount(admin, target, items.get(index));
+                });
+    }
+
+    private static void chooseAmount(ServerPlayer admin, String target, String itemName) {
+        List<String> amounts = List.of("1", "16", "64");
+        BedrockFormService.showButtons(admin, "QUANTITY · " + itemName,
+                "Choose the amount to grant.", List.of("1 ITEM", "16 ITEMS", "64 ITEMS"), index -> {
+                    if (allowed(admin) && index >= 0 && index < amounts.size()) {
+                        give(admin, target, itemName, Integer.parseInt(amounts.get(index)));
+                    }
                 });
     }
 
     public static int give(ServerPlayer admin, String targetName, String itemName) {
+        Item item = ITEMS.get(itemName.toLowerCase(java.util.Locale.ROOT));
+        return give(admin, targetName, itemName, item == Items.GOLDEN_APPLE ? 4 : 16);
+    }
+
+    public static int give(ServerPlayer admin, String targetName, String itemName, int amount) {
         if (!allowed(admin)) return denied(admin);
         Item item = ITEMS.get(itemName.toLowerCase(java.util.Locale.ROOT));
         ServerPlayer target = admin.level().getServer().getPlayerList().getPlayerByName(targetName);
-        if (item == null || target == null) {
-            admin.sendSystemMessage(Component.literal("§cUnknown item or player is offline."));
+        if (item == null || target == null || amount < 1 || amount > 2304) {
+            admin.sendSystemMessage(Component.literal("§cUnknown item/player or invalid amount (1–2304)."));
             return 0;
         }
-        int amount = item == Items.GOLDEN_APPLE ? 4 : 16;
         grant(target, item, amount);
         ForgeSoloFabric.LOGGER.info("Admin grant: operator={} target={} item={} amount={}",
                 admin.getName().getString(), target.getName().getString(), itemName, amount);
