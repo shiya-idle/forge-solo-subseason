@@ -1,14 +1,15 @@
 # Fern-compatible Escher Dimension — Minecraft 26.3
 
-This directory contains the ready-to-install Escher datapack ZIP and the repeatable migration tooling used to produce it. The pack keeps the upstream `tid:` namespace and is intended to be installed alongside the matching Forge Solo Subseason Fabric JAR attached to the [MC 26.3 Escher/Fern GitHub release](https://github.com/shiya-idle/forge-solo-subseason/releases/tag/mc26.3-escher-fern-20261116).
+This directory contains the Escher core datapack, its required Infernal structure companion datapack, and the repeatable migration tooling used to produce them. The pack keeps the upstream `tid:` namespace and is intended to be installed alongside the matching Forge Solo Subseason Fabric JAR attached to the [MC 26.3 Escher/Fern GitHub release](https://github.com/shiya-idle/forge-solo-subseason/releases/tag/mc26.3-escher-fern-20261116).
 
 ## Files
 
-- `escher-fern-compatible-mc26.3.zip` — ready-to-install datapack; `pack.mcmeta` is at the ZIP root.
+- `escher-fern-compatible-mc26.3.zip` — core datapack; `pack.mcmeta` is at the ZIP root.
+- `escher-infernal-structures-26.3.zip` — companion datapack with the nine authentic legacy Infernal factory base templates. Enable it alongside the core datapack.
 - `port_escher_26_3.py` — repeatable schema and command migration, Fern compatibility adjustments, and active function-reference audit.
 - `escher_runtime_fixes.py` — idempotent Layer 1 entry, stable portal identity/routing, and vanilla-dimension return patcher. The migration script runs it automatically; it can also patch an extracted datapack directory or ZIP directly.
 - `test_escher_runtime_fixes.py` — standard-library regression tests for portal tag transforms, fail-closed legacy-marker upgrade handling, dispatch ordering, contact guard, repeat-patch idempotence, and Finale pad/trigger geometry.
-- `escher-infernal-upstream-recovery-26.3.zip` — original helper bodies recovered from the official upstream Git history; required beside the migration script.
+- `escher-infernal-upstream-recovery-26.3.zip` — original helper bodies recovered from upstream Git history; required beside the migration script. The factory templates are packaged separately in the companion datapack.
 
 The migration script accepts two arguments: an extracted upstream source directory and an empty destination directory. Run it from the directory containing both the script and recovery overlay, for example:
 
