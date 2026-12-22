@@ -1,5 +1,6 @@
 package com.forgemagic.fabric;
 
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
@@ -8,12 +9,13 @@ import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.monster.Enemy;
 
 import java.util.Set;
 
 /**
- * Read-only protection for the imported map-preview dimensions and Class Change Arena.
- * Blocks all player block breaking, block/item use, placement, and entity interaction.
+ * Read-only protection for imported map previews and Class Change Arena.
+ * Also prevents hostile entities from spawning or loading in these dimensions.
  */
 public final class TestDimensionProtection implements ModInitializer {
     private static final Set<String> PROTECTED_DIMENSIONS = Set.of(
@@ -41,6 +43,9 @@ public final class TestDimensionProtection implements ModInitializer {
 
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) ->
                 isProtected(world) ? InteractionResult.FAIL : InteractionResult.PASS);
+
+        ServerEntityEvents.ALLOW_LOAD.register((entity, world, spawnReason, loadedFromDisk) ->
+                !isProtected(world) || !(entity instanceof Enemy));
     }
 
     private static boolean isProtected(net.minecraft.world.level.Level world) {
