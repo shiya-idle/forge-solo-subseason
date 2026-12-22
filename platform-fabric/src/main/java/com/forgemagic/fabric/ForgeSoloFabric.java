@@ -68,6 +68,13 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class ForgeSoloFabric implements ModInitializer {
     public static final String MOD_ID = "forge_solo_subseason";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+
+    /** Shared server-side permission check for operator UI actions. */
+    public static boolean isAdmin(ServerPlayer player) {
+        if (player == null || player.level().getServer() == null) return false;
+        return player.level().getServer().getPlayerList().isOp(player.nameAndId())
+                || (adminPolicy != null && adminPolicy.isOperator(player));
+    }
     private final SkillRuntime skillRuntime = new SkillRuntime(Clock.systemUTC());
     private final Map<UUID, PlayerSettings> settings = new ConcurrentHashMap<>();
     private final Map<UUID, Map<Integer, String>> bindings = new ConcurrentHashMap<>();
@@ -87,7 +94,7 @@ public final class ForgeSoloFabric implements ModInitializer {
     private final ThirstService thirst = new ThirstService();
     private final FernMusicService music = new FernMusicService();
     private final FernPlayerLifecycleService lifecycle = new FernPlayerLifecycleService();
-    private FernAdminPolicy adminPolicy;
+    private static FernAdminPolicy adminPolicy;
     private final PlayerClassService playerClasses = new PlayerClassService();
     private final Map<UUID, Long> classArenaMissingNoticeAt = new ConcurrentHashMap<>();
     private final Map<UUID, QualityProfile> quality = new ConcurrentHashMap<>();
