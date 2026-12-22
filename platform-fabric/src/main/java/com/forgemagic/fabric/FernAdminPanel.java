@@ -24,8 +24,7 @@ public final class FernAdminPanel {
     private FernAdminPanel() { }
 
     public static boolean allowed(ServerPlayer player) {
-        return player != null && (player.level().getServer().getPlayerList().isOp(player.nameAndId())
-                );
+        return ForgeSoloFabric.isAdmin(player);
     }
 
     public static int open(ServerPlayer admin) {
