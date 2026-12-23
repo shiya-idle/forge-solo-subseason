@@ -18,5 +18,7 @@ class TestDimensionProtectionTest {
         assertFalse(TestDimensionProtection.isProtectedDimension("minecraft:overworld"));
         assertFalse(TestDimensionProtection.isProtectedDimension("fern:survival"));
         assertFalse(TestDimensionProtection.isProtectedDimension("fern:forge_class_arena_extra"));
+        assertFalse(TestDimensionProtection.isProtectedDimension(""));
+        assertFalse(TestDimensionProtection.isProtectedDimension(null));
     }
 }
