@@ -198,9 +198,8 @@ public final class ForgeSoloFabric implements ModInitializer {
                             .executes(ctx -> showReturnPanel(ctx.getSource().getPlayerOrException()))
                             .then(Commands.literal("last").executes(ctx -> returnToLast(ctx.getSource().getPlayerOrException())))
                             .then(Commands.literal("spawn").executes(ctx -> returnToWorldSpawn(ctx.getSource().getPlayerOrException())))));
-            var adminCommand = (java.util.function.Predicate<net.minecraft.commands.CommandSourceStack>) source -> source.isPlayer()
-                    && (source.getServer().getPlayerList().isOp(((ServerPlayer) source.getEntity()).nameAndId())
-                    || adminPolicy.isOperator((ServerPlayer) source.getEntity()));
+            var adminCommand = (java.util.function.Predicate<net.minecraft.commands.CommandSourceStack>) source ->
+                    source.isPlayer() && isAdmin((ServerPlayer) source.getEntity());
             var mobCommand = Commands.literal("mob").requires(adminCommand)
                     .then(Commands.literal("spawn").then(Commands.argument("type", StringArgumentType.word())
                             .executes(ctx -> eliteMobs.spawn(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "type"), 1) ? 1 : 0)
