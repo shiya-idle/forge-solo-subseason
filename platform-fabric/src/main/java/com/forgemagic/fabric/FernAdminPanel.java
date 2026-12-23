@@ -96,14 +96,15 @@ public final class FernAdminPanel {
         String normalizedItem = itemName == null ? "" : itemName.toLowerCase(java.util.Locale.ROOT);
         Item item = ITEMS.get(normalizedItem);
         ServerPlayer target = admin.level().getServer().getPlayerList().getPlayerByName(targetName);
-        return grantTo(admin, target, itemName, item, amount);
+        return grantTo(admin, target, normalizedItem, item, amount);
     }
 
     private static int give(ServerPlayer admin, java.util.UUID targetId, String itemName, int amount) {
         if (!allowed(admin)) return denied(admin);
-        Item item = ITEMS.get(itemName.toLowerCase(java.util.Locale.ROOT));
+        String normalizedItem = itemName == null ? "" : itemName.toLowerCase(java.util.Locale.ROOT);
+        Item item = ITEMS.get(normalizedItem);
         ServerPlayer target = admin.level().getServer().getPlayerList().getPlayer(targetId);
-        return grantTo(admin, target, itemName, item, amount);
+        return grantTo(admin, target, normalizedItem, item, amount);
     }
 
     private static int grantTo(ServerPlayer admin, ServerPlayer target, String itemName, Item item, int amount) {
