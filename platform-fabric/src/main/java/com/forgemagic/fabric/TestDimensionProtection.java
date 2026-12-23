@@ -49,6 +49,10 @@ public final class TestDimensionProtection implements ModInitializer {
     }
 
     private static boolean isProtected(net.minecraft.world.level.Level world) {
-        return PROTECTED_DIMENSIONS.contains(world.dimension().identifier().toString());
+        return isProtectedDimension(world.dimension().identifier().toString());
+    }
+
+    static boolean isProtectedDimension(String dimensionId) {
+        return PROTECTED_DIMENSIONS.contains(dimensionId);
     }
 }
