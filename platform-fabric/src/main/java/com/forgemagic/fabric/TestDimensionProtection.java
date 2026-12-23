@@ -1,5 +1,6 @@
 package com.forgemagic.fabric;
 
+import net.fabricmc.fabric.api.block.v1.FluidFlowEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
@@ -43,6 +44,9 @@ public final class TestDimensionProtection implements ModInitializer {
 
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) ->
                 isProtected(world) ? InteractionResult.FAIL : InteractionResult.PASS);
+
+        FluidFlowEvents.ALLOW.register((fluid, level, pos) ->
+                !isProtectedDimension(level.dimension().identifier().toString()));
 
         ServerEntityEvents.ALLOW_LOAD.register((entity, world, spawnReason, loadedFromDisk) ->
                 !isProtected(world) || !(entity instanceof Enemy));
