@@ -53,6 +53,6 @@ public final class TestDimensionProtection implements ModInitializer {
     }
 
     static boolean isProtectedDimension(String dimensionId) {
-        return PROTECTED_DIMENSIONS.contains(dimensionId);
+        return dimensionId != null && PROTECTED_DIMENSIONS.contains(dimensionId);
     }
 }
