@@ -13,8 +13,8 @@ targets:
     type: application
     platform: iOS
     sources:
-      - path: App
-      - path: Shared
+      - App/**
+      - Shared/**
     info:
       properties:
         NSFaceIDUsageDescription: Face ID protects access to your Forge Solo companion session.
@@ -35,8 +35,8 @@ targets:
     type: app-extension
     platform: iOS
     sources:
-      - path: LiveActivity
-      - path: Shared/CompanionActivityAttributes.swift
+      - LiveActivity/**
+      - Shared/CompanionActivityAttributes.swift
     info:
       properties:
         NSExtension:
