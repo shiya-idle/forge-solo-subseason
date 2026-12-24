@@ -774,6 +774,25 @@ with zipfile.ZipFile(upstream_overlay) as archive:
         if member.startswith("data/tid/function/") and member.endswith(".mcfunction"):
             write_repaired_function(member, archive.read(member).decode("utf-8"))
 
+# The nine legacy Infernal factory bases were removed from the v1.0.12 source
+# release but are still referenced by the recovered generation helper.
+structure_overlay = pathlib.Path(__file__).with_name("escher-infernal-structures-26.3.zip")
+if not structure_overlay.is_file():
+    raise SystemExit(f"required Infernal structure overlay missing: {structure_overlay}")
+with zipfile.ZipFile(structure_overlay) as archive:
+    metadata = json.loads(archive.read("pack.mcmeta").decode("utf-8"))
+    if metadata.get("pack", {}).get("min_format") != PACK_FORMAT or metadata.get("pack", {}).get("max_format") != PACK_FORMAT:
+        raise SystemExit("Infernal structure overlay pack format does not match this port")
+    for member in archive.namelist():
+        if not member.startswith("data/tid/structure/") or not member.endswith(".nbt"):
+            continue
+        target = DEST / member
+        target.parent.mkdir(parents=True, exist_ok=True)
+        content = archive.read(member)
+        if target.exists() and target.read_bytes() != content:
+            raise SystemExit(f"refusing to replace existing structure template: {member}")
+        target.write_bytes(content)
+
 # Restore referenced random-chance aliases missing from the upstream archive.
 referenced_predicates = set()
 for p in DEST.rglob("*.mcfunction"):

@@ -22,7 +22,7 @@ import java.util.Map;
 /** Client companion HUD driven by server-authoritative snapshots. */
 @Mixin(Hud.class)
 public abstract class ForgeSoloClientHud {
-    private static final int PANEL = 0xD90B1420;
+    private static final int PANEL = 0xFF0B1420;
     private static final int PANEL_EDGE = 0xFF294052;
     private static final int MUTED = 0xFF9AAEC0;
     private static final int TEXT = 0xFFF1F6FC;
@@ -51,9 +51,8 @@ public abstract class ForgeSoloClientHud {
         if (!canDrawStatusHud(guiWidth, guiHeight)) return;
 
         int statusWidth = Math.min(238, guiWidth - 20);
-        // Reserve the lower-left chat transcript area below 800px tall; keep full-height layouts unchanged.
-        int statusY = Math.max(10, guiHeight - (guiHeight < 800 ? 208 : 136));
-        drawStatusPanel(graphics, client, 10, statusY, statusWidth);
+        // Keep the permanent status panel in the upper-left, clear of chat and hotbar.
+        drawStatusPanel(graphics, client, 10, 10, statusWidth);
 
         // The upper-right corner belongs to vanilla status-effect icons; start below that reserved row.
         if (guiWidth >= 530 && guiHeight >= 296) {

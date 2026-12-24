@@ -26,27 +26,63 @@ public final class BedrockFormService {
                                          double cooldownReduction, double manaReduction, double strengthEnhancement,
                                          Consumer<String> onAction) {
         if (skills == null || skills.isEmpty()) return false;
-
         String className = classNameFrom(skills.getFirst().id());
-        String content = "Tap an ability to cast. Mana and cooldowns are checked by the server.\n"
-                + "Upgrade points: " + upgradePoints + "\n"
-                + String.format(Locale.ROOT, "CDR %.3f · MU %.3f · STR %.3f\n\n", cooldownReduction, manaReduction, strengthEnhancement)
-                + skills.stream()
-                .map(skill -> "§b" + skill.displayName() + "§r — " + skill.description())
-                .collect(Collectors.joining("\n\n"));
-        List<String> labels = new java.util.ArrayList<>(skills.stream().map(BedrockFormService::skillButtonLabel).toList());
-        labels.add("Upgrade CDR (+0.005)");
-        labels.add("Upgrade Mana Usage (+0.007)");
-        labels.add("Upgrade Strength (+0.03)");
-        labels.add("× Close panel");
+        String content = "PLAYER / STATUS  •  " + className + "\n"
+                + "UPGRADE POINTS  " + upgradePoints + "\n"
+                + String.format(Locale.ROOT, "CDR %.3f  •  MANA %.3f  •  STR %.3f\n\n", cooldownReduction, manaReduction, strengthEnhancement)
+                + "QUICK SKILLS\n"
+                + skills.stream().limit(3).map(SkillDefinition::displayName).collect(Collectors.joining("  •  "))
+                + "\n\nSelect a skill to cast. Server checks mana, cooldowns and class access.";
+        List<String> labels = new java.util.ArrayList<>(java.util.stream.IntStream.range(0, skills.size())
+                .mapToObj(index -> (index < 3 ? "QUICK " + (index + 1) + "  •  " : "") + skillButtonLabel(skills.get(index)))
+                .toList());
+        labels.add("UPGRADES  ›");
+        labels.add("MENU  ›");
+        labels.add("× CLOSE LOADOUT");
         List<String> images = new java.util.ArrayList<>(skills.stream().map(skill -> ICON_ROOT + iconFor(skill.action())).toList());
-        images.add(ICON_ROOT + "arcane.png"); images.add(ICON_ROOT + "nature.png"); images.add(ICON_ROOT + "impact.png");
-        images.add("");
-        return showButtons(player, "✦ " + className + " SKILL DECK", content, labels, images, index -> {
+        images.add(""); images.add(""); images.add("");
+        return showButtons(player, "FORGE SOLO  •  SKILL LOADOUT", content, labels, images, index -> {
             if (index >= 0 && index < skills.size()) onAction.accept("cast:" + skills.get(index).id());
-            else if (index == skills.size()) onAction.accept("upgrade:cooldown");
-            else if (index == skills.size() + 1) onAction.accept("upgrade:mana");
-            else if (index == skills.size() + 2) onAction.accept("upgrade:strength");
+            else if (index == skills.size()) onAction.accept("open:upgrades");
+            else if (index == skills.size() + 1) onAction.accept("open:menu");
+        });
+    }
+
+    public static boolean showUpgradePanel(ServerPlayer player, int points, double cooldownReduction,
+                                           double manaReduction, double strengthEnhancement,
+                                           Consumer<String> onAction) {
+        String content = "UPGRADE POINTS  " + points + "\n"
+                + String.format(Locale.ROOT, "COOLDOWN  %.3f\nMANA EFFICIENCY  %.3f\nSTRENGTH  %.3f\n\n",
+                cooldownReduction, manaReduction, strengthEnhancement)
+                + "Each upgrade spends one point. All purchases are validated by the server.";
+        List<String> labels = List.of("＋ COOLDOWN  •  0.005", "＋ MANA EFFICIENCY  •  0.007",
+                "＋ STRENGTH  •  0.03", "‹ SKILLS", "MENU  ›", "× CLOSE LOADOUT");
+        List<String> images = List.of(ICON_ROOT + "arcane.png", ICON_ROOT + "nature.png",
+                ICON_ROOT + "impact.png", "", "", "");
+        return showButtons(player, "FORGE SOLO  •  UPGRADES", content, labels, images, index -> {
+            switch (index) {
+                case 0 -> onAction.accept("upgrade:cooldown");
+                case 1 -> onAction.accept("upgrade:mana");
+                case 2 -> onAction.accept("upgrade:strength");
+                case 3 -> onAction.accept("open:skills");
+                case 4 -> onAction.accept("open:menu");
+                default -> { }
+            }
+        });
+    }
+
+    public static boolean showMenuPanel(ServerPlayer player, Consumer<String> onAction) {
+        List<String> labels = List.of("WAYPOINTS", "QUEST BOARD", "ARCANA", "CLASS STATUS",
+                "PLAYER MENU", "RETURN MENU", "LEADERBOARD", "MUSIC MENU", "CRAFTSMAN MENU",
+                "ESCHER DUNGEON", "‹ SKILLS", "UPGRADES  ›", "× CLOSE LOADOUT");
+        List<String> images = Collections.nCopies(labels.size(), "");
+        String content = "SERVER FEATURES\nChoose an in-game destination. Server permissions remain in force.";
+        return showButtons(player, "FORGE SOLO  •  MENU", content, labels, images, index -> {
+            String[] commands = {"waypoints", "quests", "arcana", "class", "fern",
+                    "fern return", "leaderboard", "fern music", "craftsman", "waypoint dungeon"};
+            if (index >= 0 && index < commands.length) onAction.accept("command:" + commands[index]);
+            else if (index == 10) onAction.accept("open:skills");
+            else if (index == 11) onAction.accept("open:upgrades");
         });
     }
 
@@ -73,15 +109,30 @@ public final class BedrockFormService {
             Object api = apiClass.getMethod("getInstance").invoke(null);
             Object floodgatePlayer = apiClass.getMethod("getPlayer", java.util.UUID.class)
                     .invoke(api, player.getUUID());
-            if (floodgatePlayer == null) return false;
+            if (floodgatePlayer == null) {
+                ForgeSoloFabric.LOGGER.warn("Bedrock form unavailable: FloodgateApi.getPlayer returned null for UUID {}",
+                        player.getUUID());
+                return false;
+            }
 
             Class<?> simpleFormClass = Class.forName("org.geysermc.cumulus.form.SimpleForm");
             Object builder = simpleFormClass.getMethod("builder").invoke(null);
             invokeFluent(builder, "title", String.class, title);
             invokeFluent(builder, "content", String.class, content);
 
-            Method buttonMethod = findMethod(builder.getClass(), "button", String.class, Consumer.class);
-            if (buttonMethod == null) return false;
+            Method buttonMethod = findSingleArgumentMethod(builder.getClass(), "button", String.class);
+            Method validResultHandler = findConsumerMethod(builder.getClass(), "validResultHandler");
+            if (buttonMethod == null || validResultHandler == null) {
+                String available = java.util.Arrays.stream(builder.getClass().getMethods())
+                        .filter(method -> method.getName().equals("button")
+                                || method.getName().equals("validResultHandler"))
+                        .map(Method::toGenericString)
+                        .collect(Collectors.joining(" | "));
+                ForgeSoloFabric.LOGGER.warn(
+                        "Bedrock form unavailable: Cumulus SimpleForm builder is missing a plain button or form-level result handler on {}. Available methods: {}",
+                        builder.getClass().getName(), available.isBlank() ? "<none>" : available);
+                return false;
+            }
 
             Method imageButtonMethod = null;
             Object pathType = null;
@@ -93,35 +144,54 @@ public final class BedrockFormService {
                 // Older or partial Cumulus integrations still get usable text buttons.
             }
 
-            for (int index = 0; index < labels.size(); index++) {
-                final int selected = index;
-                Consumer<Object> callback = response -> {
+            Consumer<Object> responseHandler = response -> {
+                try {
+                    Object selectedValue = response.getClass().getMethod("clickedButtonId").invoke(response);
+                    if (!(selectedValue instanceof Number selectedNumber)) {
+                        ForgeSoloFabric.LOGGER.warn("Cumulus returned a non-numeric button id for UUID {}",
+                                player.getUUID());
+                        return;
+                    }
+                    int selected = selectedNumber.intValue();
+                    if (selected < 0 || selected >= labels.size()) return;
                     var server = player.level().getServer();
-                    if (server != null) server.execute(() -> {
-                        if (selected == labels.size() - 1 && "× Close panel".equals(labels.get(selected))) {
-                            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§7Skill panel closed."));
-                            return;
-                        }
-                        onSelect.accept(selected);
-                    });
-                };
+                    if (server != null) server.execute(() -> onSelect.accept(selected));
+                } catch (ReflectiveOperationException | RuntimeException callbackFailure) {
+                    ForgeSoloFabric.LOGGER.warn("Could not handle Bedrock form response for UUID {}",
+                            player.getUUID(), callbackFailure);
+                }
+            };
+            validResultHandler.invoke(builder, responseHandler);
+
+            for (int index = 0; index < labels.size(); index++) {
                 String imagePath = index < images.size() ? images.get(index) : "";
                 if (imageButtonMethod != null && pathType != null && imagePath != null && !imagePath.isBlank()) {
                     try {
-                        imageButtonMethod.invoke(builder, labels.get(index), pathType, imagePath, callback);
+                        imageButtonMethod.invoke(builder, labels.get(index), pathType, imagePath);
                     } catch (ReflectiveOperationException | RuntimeException imageFailure) {
-                        buttonMethod.invoke(builder, labels.get(index), callback);
+                        buttonMethod.invoke(builder, labels.get(index));
                     }
                 } else {
-                    buttonMethod.invoke(builder, labels.get(index), callback);
+                    buttonMethod.invoke(builder, labels.get(index));
                 }
             }
 
             Object form = builder.getClass().getMethod("build").invoke(builder);
             Method sendForm = findCompatibleSingleArgumentMethod(floodgatePlayer.getClass(), "sendForm", form);
-            if (sendForm == null) return false;
+            if (sendForm == null) {
+                ForgeSoloFabric.LOGGER.warn("Bedrock form unavailable: no compatible sendForm method on {} for form {}",
+                        floodgatePlayer.getClass().getName(), form.getClass().getName());
+                return false;
+            }
             Object result = sendForm.invoke(floodgatePlayer, form);
-            return !(result instanceof Boolean bool) || bool;
+            if (result instanceof Boolean accepted && !accepted) {
+                ForgeSoloFabric.LOGGER.warn("Floodgate rejected Bedrock form {} for UUID {}",
+                        title, player.getUUID());
+                return false;
+            }
+            ForgeSoloFabric.LOGGER.info("Sent Bedrock form '{}' to UUID {}",
+                    title, player.getUUID());
+            return true;
         } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
             ForgeSoloFabric.LOGGER.warn("Could not open Bedrock skill form for player {}", player.getUUID(), failure);
             return false;
@@ -179,11 +249,20 @@ public final class BedrockFormService {
         method.invoke(target, value);
     }
 
-    private static Method findMethod(Class<?> type, String name, Class<?> first, Class<?> second) {
+    private static Method findSingleArgumentMethod(Class<?> type, String name, Class<?> parameter) {
         for (Method method : type.getMethods()) {
             Class<?>[] parameters = method.getParameterTypes();
-            if (method.getName().equals(name) && parameters.length == 2
-                    && parameters[0] == first && Consumer.class.isAssignableFrom(parameters[1])) {
+            if (method.getName().equals(name) && parameters.length == 1 && parameters[0] == parameter) {
+                return method;
+            }
+        }
+        return null;
+    }
+
+    private static Method findConsumerMethod(Class<?> type, String name) {
+        for (Method method : type.getMethods()) {
+            Class<?>[] parameters = method.getParameterTypes();
+            if (method.getName().equals(name) && parameters.length == 1 && parameters[0] == Consumer.class) {
                 return method;
             }
         }
@@ -193,9 +272,9 @@ public final class BedrockFormService {
     private static Method findImageButtonMethod(Class<?> type, Class<?> imageTypeClass) {
         for (Method method : type.getMethods()) {
             Class<?>[] parameters = method.getParameterTypes();
-            if (method.getName().equals("button") && parameters.length == 4
+            if (method.getName().equals("button") && parameters.length == 3
                     && parameters[0] == String.class && parameters[1] == imageTypeClass
-                    && parameters[2] == String.class && Consumer.class.isAssignableFrom(parameters[3])) {
+                    && parameters[2] == String.class) {
                 return method;
             }
         }
