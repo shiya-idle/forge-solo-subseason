@@ -4,6 +4,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -55,6 +56,9 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
     @Override
     public void onInitialize() {
         load();
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (active && Instant.now().toEpochMilli() >= endsAt) finish(server);
+        });
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
             if (!(player instanceof ServerPlayer serverPlayer) || hand != InteractionHand.MAIN_HAND) {
                 return InteractionResult.PASS;
@@ -86,18 +90,18 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                                 .executes(ctx -> join(ctx.getSource().getPlayerOrException())))
                         .then(Commands.literal("status")
                                 .executes(ctx -> status(ctx.getSource().getPlayerOrException())))
-                        .then(Commands.literal("start").requires(source -> source.hasPermission(2))
+                        .then(Commands.literal("start").requires(source -> source.isPlayer() && ForgeSoloFabric.isAdmin((ServerPlayer) source.getEntity()))
                                 .executes(ctx -> start(ctx.getSource().getServer(), 30))
                                 .then(Commands.argument("minutes", IntegerArgumentType.integer(1, 180))
                                         .executes(ctx -> start(ctx.getSource().getServer(),
                                                 IntegerArgumentType.getInteger(ctx, "minutes")))))
-                        .then(Commands.literal("stop").requires(source -> source.hasPermission(2))
+                        .then(Commands.literal("stop").requires(source -> source.isPlayer() && ForgeSoloFabric.isAdmin((ServerPlayer) source.getEntity()))
                                 .executes(ctx -> stop(ctx.getSource().getServer())))
-                        .then(Commands.literal("dimension").requires(source -> source.hasPermission(2))
+                        .then(Commands.literal("dimension").requires(source -> source.isPlayer() && ForgeSoloFabric.isAdmin((ServerPlayer) source.getEntity()))
                                 .then(Commands.argument("id", StringArgumentType.word())
                                         .executes(ctx -> setDimension(ctx.getSource().getPlayerOrException(),
                                                 StringArgumentType.getString(ctx, "id")))))
-                        .then(Commands.literal("station").requires(source -> source.hasPermission(2))
+                        .then(Commands.literal("station").requires(source -> source.isPlayer() && ForgeSoloFabric.isAdmin((ServerPlayer) source.getEntity()))
                                 .then(Commands.argument("type", StringArgumentType.word())
                                         .then(Commands.argument("id", StringArgumentType.word())
                                                 .then(Commands.argument("x", IntegerArgumentType.integer())
