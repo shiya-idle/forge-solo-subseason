@@ -3,7 +3,16 @@
   "minVersion": "0.8",
   "package": "com.forgemagic.fabric.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["client.ForgeSoloClientHud"],
-  "mixins": ["FernWorldEditCommandGuard", "FernBoundItemEntityMixin", "FernContainerOwnerGuardMixin"],
-  "injectors": { "defaultRequire": 1 }
+  "client": [
+    "client.ForgeSoloClientHud"
+  ],
+  "mixins": [
+    "FernWorldEditCommandGuard",
+    "FernBoundItemEntityMixin",
+    "FernContainerOwnerGuardMixin",
+    "FernProtectedDimensionBlockWriteGuardMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

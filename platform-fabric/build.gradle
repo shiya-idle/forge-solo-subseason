@@ -21,6 +21,8 @@ dependencies {
     implementation project(':module-mobs-coins')
     implementation project(':module-claims')
     implementation 'org.yaml:snakeyaml:2.4'
+    implementation 'org.xerial:sqlite-jdbc:3.50.3.0'
+    implementation 'org.slf4j:slf4j-api:2.0.17'
 
     // These are runtime libraries used directly by the Fabric entrypoint.
     // Nest them in the distributable mod JAR so a server only needs the one Fern JAR.
@@ -29,6 +31,8 @@ dependencies {
     include project(':module-mobs-coins')
     include project(':module-claims')
     include 'org.yaml:snakeyaml:2.4'
+    include 'org.xerial:sqlite-jdbc:3.50.3.0'
+    include 'org.slf4j:slf4j-api:2.0.17'
 }
 
 processResources {

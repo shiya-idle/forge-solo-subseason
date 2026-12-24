@@ -1,4 +1,5 @@
 # Fern admin grants are matched by Floodgate XUID, not by mutable usernames.
+# operator: true enables Fern admin tools only; it never grants Minecraft server OP.
 admins:
   "000901F1FACCA280":
     name: "Yuanfreces"

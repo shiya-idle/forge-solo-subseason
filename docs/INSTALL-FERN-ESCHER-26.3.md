@@ -31,10 +31,16 @@ With the server stopped, create a backup (adjust the world folder name if needed
 tar -czf "$HOME/minecraft-before-escher-$(date +%Y%m%d-%H%M%S).tar.gz" -C "$SERVER_DIR" world server.properties mods
 ```
 
-Install the mod JAR and the datapack ZIP (Minecraft accepts a datapack ZIP directly in `datapacks/`):
+Install the mod JAR and core datapack from the existing release bundle:
 
 ```bash
 install -D "$BUNDLE/mods/forge-solo-subseason-mc26.3-escher-compatible.jar" "$SERVER_DIR/mods/forge-solo-subseason-mc26.3-escher-compatible.jar" && install -D "$BUNDLE/datapacks/escher-fern-compatible-mc26.3.zip" "$WORLD_DIR/datapacks/escher-fern-compatible-mc26.3.zip"
+```
+
+The existing release bundle predates the factory-template repair. Download the new companion datapack from the exact repository commit that contains the fix:
+
+```bash
+install -d "$WORLD_DIR/datapacks" && curl -fL --retry 3 "https://raw.githubusercontent.com/shiya-dev/forge-solo-subseason/efd2c4be12bca053952761c72f537804859d8e3e/deploy-assets/20261116-escher-fern-mc26.3/escher-infernal-structures-26.3.zip" -o "$WORLD_DIR/datapacks/escher-infernal-structures-26.3.zip" && unzip -t "$WORLD_DIR/datapacks/escher-infernal-structures-26.3.zip"
 ```
 
 Ensure command blocks are enabled and online authentication is on for a public server; this one-line command updates or appends both settings:
@@ -43,7 +49,7 @@ Ensure command blocks are enabled and online authentication is on for a public s
 cd "$SERVER_DIR" && if grep -q '^enable-command-block=' server.properties; then sed -i 's/^enable-command-block=.*/enable-command-block=true/' server.properties; else printf '\nenable-command-block=true\n' >> server.properties; fi && if grep -q '^online-mode=' server.properties; then sed -i 's/^online-mode=.*/online-mode=true/' server.properties; else printf 'online-mode=true\n' >> server.properties; fi
 ```
 
-Start the server with your existing systemd unit or start script. A full restart is required for custom `tid:` dimensions; `/reload` is insufficient. Check startup logs for Fern initialization and the Escher datapack, then verify:
+Start the server with your existing systemd unit or start script. A full restart is required for custom `tid:` dimensions; `/reload` is insufficient. Check startup logs for Fern initialization, then confirm both `escher-fern-compatible-mc26.3` and `escher-infernal-structures-26.3` are enabled with `/datapack list` before verifying:
 
 ```text
 /gamerule keep_inventory
@@ -64,4 +70,4 @@ The Cornucopia item-trading boundary is unchanged: Fern-bound items may only cha
 
 In a staging world, test waypoint entry/return with a connected player, kill and claim the Escher quest, die with Fern-bound items, and traverse each dungeon route. Keep an eye on memory and tick time during generation. Review `PORT-VALIDATION-26.3.md`, `FUNCTION-REPAIRS-26.3.md`, and `RUNTIME-VALIDATION-26.3.md`; current validation covers startup/parser behavior and representative calls, not a complete playthrough.
 
-To roll back, stop the server and remove the Escher datapack ZIP and compatible mod JAR, then restore the world/config backup if the test changed world data. Retain the backup until the staging playthrough succeeds.
+To roll back, stop the server and remove both Escher datapack ZIPs and the compatible mod JAR, then restore the world/config backup if the test changed world data. Retain the backup until the staging playthrough succeeds.

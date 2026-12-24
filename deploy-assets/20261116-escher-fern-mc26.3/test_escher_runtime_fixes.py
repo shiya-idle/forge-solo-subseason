@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import shutil
 import tempfile
@@ -17,6 +18,18 @@ from escher_runtime_fixes import (
 
 HERE = Path(__file__).resolve().parent
 SOURCE_ARCHIVE = HERE / "escher-fern-compatible-mc26.3.zip"
+STRUCTURE_OVERLAY = HERE / "escher-infernal-structures-26.3.zip"
+FACTORY_TEMPLATE_BLOBS = {
+    "base_1": "d85ce9ead19f22e4d4431101b01210c5cb213395",
+    "base_2": "1f6c3183fc73993c94ef9cad8f769ec2442b1b44",
+    "base_3": "c207c0c06d48be3d6948add5d985084218af38a3",
+    "base_4": "b1e8c61cc188fe57e60386ebf9d73f357166922c",
+    "base_5": "5e6d230a9de4b27ee1b4233a44e6c89e5a3f759a",
+    "base_6": "85a0d965acc62219cf860a271b9f5dae934e924d",
+    "base_7": "d477f0e041cf52a3ae8744c6a24eda1d5f0b8829",
+    "base_8": "ae910ea766e02d68cf89a2ae83a98077a4a27ba7",
+    "base_9": "3da85125e2dc3d3993a3230aacd6290f56980605"
+}
 PORTAL_NAME = re.compile(r'''\bname\s*=\s*["']?teleporter["']?''', re.IGNORECASE)
 
 
@@ -161,6 +174,110 @@ class RuntimeFixesRegressionTest(unittest.TestCase):
                         and "run function tid:general/teleporter" in line
                         for line in main_lines
                     ))
+
+    def test_active_tid_function_targets_resolve(self) -> None:
+        with zipfile.ZipFile(SOURCE_ARCHIVE) as pack:
+            names = set(pack.namelist())
+            missing: list[str] = []
+            for name in sorted(names):
+                if not name.startswith("data/") or not name.endswith(".mcfunction"):
+                    continue
+                for line_no, line in enumerate(pack.read(name).decode("utf-8").splitlines(), 1):
+                    if line.lstrip().startswith("#"):
+                        continue
+                    for match in re.finditer(r"\bfunction\s+(tid:[a-z0-9_./-]+)", line):
+                        target = "data/tid/function/" + match.group(1).split(":", 1)[1] + ".mcfunction"
+                        if target not in names:
+                            missing.append(f"{name}:{line_no} -> {match.group(1)}")
+        self.assertEqual(missing, [], "Unresolved active Escher function calls:\n" + "\n".join(missing))
+
+    def test_infernal_structure_overlay_contains_original_upstream_templates(self) -> None:
+        with zipfile.ZipFile(STRUCTURE_OVERLAY) as overlay:
+            metadata = json.loads(overlay.read("pack.mcmeta").decode("utf-8"))
+            self.assertEqual(metadata["pack"]["min_format"], 121)
+            self.assertEqual(metadata["pack"]["max_format"], 121)
+            for name, expected_sha in FACTORY_TEMPLATE_BLOBS.items():
+                path = f"data/tid/structure/infernal/factory/{name}.nbt"
+                self.assertIn(path, overlay.namelist())
+                payload = overlay.read(path)
+                git_blob = b"blob " + str(len(payload)).encode("ascii") + b"\0" + payload
+                self.assertEqual(hashlib.sha1(git_blob).hexdigest(), expected_sha, path)
+
+
+    def test_structure_block_templates_exist_on_reachable_generation_paths(self) -> None:
+        function_call = re.compile(r"\bfunction\s+(#?)([a-z0-9_.-]+):([a-z0-9_./-]+)")
+        structure_name = re.compile(r'\bname\s*:\s*"(?P<id>[a-z0-9_.-]+:[a-z0-9_./-]+)"')
+        with zipfile.ZipFile(SOURCE_ARCHIVE) as pack, zipfile.ZipFile(STRUCTURE_OVERLAY) as structure_overlay:
+            names = set(pack.namelist()) | set(structure_overlay.namelist())
+            reachable: set[str] = set()
+            pending: list[str] = []
+            legacy_incoming: dict[str, list[str]] = {}
+
+            def add_function(identifier: str) -> None:
+                if not identifier:
+                    return
+                is_tag = identifier.startswith("#")
+                identifier = identifier.removeprefix("#")
+                namespace, function_id = identifier.split(":", 1)
+                if is_tag:
+                    tag_path = f"data/{namespace}/tags/function/{function_id}.json"
+                    if tag_path not in names:
+                        return
+                    tag = json.loads(pack.read(tag_path))
+                    for value in tag.get("values", []):
+                        add_function(value if isinstance(value, str) else value.get("id", ""))
+                    return
+                function_path = f"data/{namespace}/function/{function_id}.mcfunction"
+                if function_path in names and function_path not in reachable:
+                    reachable.add(function_path)
+                    pending.append(function_path)
+
+            for tag_path in sorted(names):
+                if tag_path.startswith("data/") and "/tags/function/" in tag_path and tag_path.endswith(".json"):
+                    if tag_path.endswith("/tick.json") or tag_path.endswith("/load.json"):
+                        tag = json.loads(pack.read(tag_path))
+                        for value in tag.get("values", []):
+                            add_function(value if isinstance(value, str) else value.get("id", ""))
+
+            for advancement_path in sorted(names):
+                if not advancement_path.startswith("data/") or "/advancement/" not in advancement_path or not advancement_path.endswith(".json"):
+                    continue
+                advancement = json.loads(pack.read(advancement_path))
+                reward_function = advancement.get("rewards", {}).get("function")
+                if isinstance(reward_function, str):
+                    add_function(reward_function)
+
+            while pending:
+                function_path = pending.pop()
+                for line_no, line in enumerate(pack.read(function_path).decode("utf-8").splitlines(), 1):
+                    if line.lstrip().startswith("#"):
+                        continue
+                    for match in function_call.finditer(line):
+                        identifier = ("#" if match.group(1) else "") + match.group(2) + ":" + match.group(3)
+                        if not identifier.startswith("#") and identifier in {
+                            "tid:dungeon/infernal/select_factory",
+                            "tid:dungeon/sin/generate_chambers_entrance",
+                        }:
+                            legacy_incoming.setdefault(identifier, []).append(
+                                f"{function_path}:{line_no}: {line.strip()}"
+                            )
+                        add_function(identifier)
+
+            print("Reachable legacy helper callers:", json.dumps(legacy_incoming, sort_keys=True))
+
+            missing: list[str] = []
+            for name in sorted(reachable):
+                for line_no, line in enumerate(pack.read(name).decode("utf-8").splitlines(), 1):
+                    if "structure_block" not in line or line.lstrip().startswith("#"):
+                        continue
+                    for match in structure_name.finditer(line):
+                        namespace, structure_id = match.group("id").split(":", 1)
+                        target = f"data/{namespace}/structure/{structure_id}.nbt"
+                        if target not in names:
+                            missing.append(f"{name}:{line_no} -> {match.group('id')}")
+
+        self.assertTrue(reachable, "No Escher functions were discovered from datapack entry points")
+        self.assertEqual(missing, [], "Missing reachable Escher structure templates across enabled datapacks:\n" + "\n".join(missing))
 
     def test_portal_dispatch_and_contact_guard_are_tagged_and_idempotent(self) -> None:
         with tempfile.TemporaryDirectory(prefix="escher-runtime-test-") as temp_dir:
