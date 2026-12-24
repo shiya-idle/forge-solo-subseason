@@ -135,6 +135,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
 
     private boolean handle(ServerPlayer player, Station station) {
         PlayerProgress p = players.computeIfAbsent(player.getUUID(), ignored -> new PlayerProgress());
+        p.playerName = player.getName().getString();
         switch (station.type()) {
             case "parcel_pickup" -> {
                 p.parcels = Math.min(5, p.parcels + 1);
@@ -228,7 +229,8 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
             player.sendSystemMessage(Component.literal("§cMinemas activities are only available in the Main World."));
             return 0;
         }
-        players.computeIfAbsent(player.getUUID(), ignored -> new PlayerProgress());
+        PlayerProgress progress = players.computeIfAbsent(player.getUUID(), ignored -> new PlayerProgress());
+        progress.playerName = player.getName().getString();
         save();
         player.sendSystemMessage(Component.literal("§aYou joined Minemas! Find the event stations around the Main World."));
         return 1;
@@ -250,8 +252,14 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
         players.entrySet().stream()
                 .sorted((a, b) -> Integer.compare(b.getValue().score, a.getValue().score))
                 .limit(10)
-                .forEach(entry -> viewer.sendSystemMessage(Component.literal("§e" + entry.getKey()
-                        + " §8— §f" + entry.getValue().score + " points")));
+                .forEach(entry -> {
+                    ServerPlayer online = viewer.getServer().getPlayerList().getPlayer(entry.getKey());
+                    String name = online != null ? online.getName().getString()
+                            : entry.getValue().playerName;
+                    if (name == null || name.isBlank()) name = entry.getKey().toString().substring(0, 8);
+                    viewer.sendSystemMessage(Component.literal("§e" + name
+                            + " §8— §f" + entry.getValue().score + " points"));
+                });
         return 1;
     }
 
@@ -316,6 +324,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                 p.setProperty(prefix + "stats", v.score + "," + v.parcels + "," + v.deliveries + ","
                         + v.ingredients + "," + v.workshopBuilds + "," + v.nextCheckpoint + ","
                         + v.rallies + "," + v.tokens + "," + v.starContributions);
+                p.setProperty(prefix + "name", v.playerName == null ? "" : v.playerName);
                 p.setProperty(prefix + "snowglobes", String.join(";", v.snowglobes));
             }
             Path tmp = FILE.resolveSibling(FILE.getFileName() + ".tmp");
@@ -362,6 +371,11 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                         state.starContributions = Integer.parseInt(v[8]);
                     }
                 }
+                if (name.startsWith("player.") && name.endsWith(".name")) {
+                    UUID id = UUID.fromString(name.substring(7, name.length() - 5));
+                    PlayerProgress state = players.computeIfAbsent(id, ignored -> new PlayerProgress());
+                    state.playerName = p.getProperty(name, "");
+                }
                 if (name.startsWith("player.") && name.endsWith(".snowglobes")) {
                     UUID id = UUID.fromString(name.substring(7, name.length() - 11));
                     PlayerProgress state = players.computeIfAbsent(id, ignored -> new PlayerProgress());
@@ -382,6 +396,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
     private record Station(String type, String id, int x, int y, int z, String dimension) { }
 
     private static final class PlayerProgress {
+        String playerName = "";
         int score;
         int parcels;
         int deliveries;
