@@ -6,7 +6,7 @@ The Fabric server module now registers `MinemasFabricEntrypoint`. The event is s
 
 - `/minemas` or `/minemas status` — show event state and personal score.
 - `/minemas join` — enroll for the current round. Enrollment is required before station interactions count.
-- `/minemas leaderboard` — show the top ten scores (currently UUID identifiers).
+- `/minemas leaderboard` — show the top ten scores with saved player names (online names take precedence).
 - `/minemas start [minutes]` — start a fresh round (default 30 minutes; Fern admin/operator only).
 - `/minemas stop` — end the round (Fern admin/operator only).
 - `/minemas dimension <namespace:id>` — configure the primary event dimension (Fern admin/operator only).
@@ -31,8 +31,8 @@ Stations are configured against exact block coordinates. Players interact with t
 ## Current implementation boundary
 
 This is the first playable server-side slice, not the complete seasonal event release:
-- Implemented: event start/stop/timer, cross-dimension announcements, enrollment, five objective interaction loops, per-UUID score/progress, persistence, duplicate snowglobe protection, and dimension gating.
-- Not implemented yet: team/party sharing, named leaderboard display, reward payout/claim flow, richer clue text and multi-stage delivery routes, event-specific Bedrock UI, and integration tests with live Java and Bedrock clients.
+- Implemented: event start/stop/timer, cross-dimension announcements, enrollment, five objective interaction loops, per-UUID score/progress, persistence, duplicate snowglobe protection, named leaderboard display, and dimension gating.
+- Not implemented yet: team/party sharing, reward payout/claim flow, richer clue text and multi-stage delivery routes, event-specific Bedrock UI, and integration tests with live Java and Bedrock clients.
 - A successful Gradle/CI build is required before this branch is considered ready to merge. Live server verification is still required after installation.
 
 Do not deploy to the production server until the build is green, station coordinates are surveyed, and a backup is available.
