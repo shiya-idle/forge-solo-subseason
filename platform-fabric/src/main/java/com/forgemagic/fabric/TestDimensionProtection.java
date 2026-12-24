@@ -46,7 +46,7 @@ public final class TestDimensionProtection implements ModInitializer {
                 isProtected(world) ? InteractionResult.FAIL : InteractionResult.PASS);
 
         FluidFlowEvents.ALLOW.register((fluid, level, pos) ->
-                !isProtectedDimension(level.dimension().identifier().toString()));
+                !(level instanceof net.minecraft.world.level.Level world) || !isProtected(world));
 
         ServerEntityEvents.ALLOW_LOAD.register((entity, world, spawnReason, loadedFromDisk) ->
                 !isProtected(world) || !(entity instanceof Enemy));
