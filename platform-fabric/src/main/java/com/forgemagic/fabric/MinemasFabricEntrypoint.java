@@ -64,6 +64,10 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
             }
             Station station = stations.get(key(world.dimension().identifier().toString(), hit.getBlockPos()));
             if (station == null) return InteractionResult.PASS;
+            if (!players.containsKey(serverPlayer.getUUID())) {
+                serverPlayer.sendSystemMessage(Component.literal("§eUse /minemas join before participating."));
+                return InteractionResult.FAIL;
+            }
             if (Instant.now().toEpochMilli() >= endsAt) {
                 finish(serverPlayer.server);
                 return InteractionResult.FAIL;
@@ -341,7 +345,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                     }
                 }
                 if (name.startsWith("player.") && name.endsWith(".snowglobes")) {
-                    UUID id = UUID.fromString(name.substring(7, name.length() - 10));
+                    UUID id = UUID.fromString(name.substring(7, name.length() - 11));
                     PlayerProgress state = players.computeIfAbsent(id, ignored -> new PlayerProgress());
                     String raw = p.getProperty(name, "");
                     if (!raw.isBlank()) state.snowglobes.addAll(Set.of(raw.split(";")));
