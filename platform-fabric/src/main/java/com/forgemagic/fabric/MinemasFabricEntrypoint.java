@@ -69,7 +69,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                 return InteractionResult.FAIL;
             }
             if (Instant.now().toEpochMilli() >= endsAt) {
-                finish(serverPlayer.server);
+                finish(serverPlayer.level().getServer());
                 return InteractionResult.FAIL;
             }
             if (handle(serverPlayer, station)) {
