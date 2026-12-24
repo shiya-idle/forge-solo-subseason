@@ -1,0 +1,370 @@
+package com.forgemagic.fabric;
+
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Server-authoritative, cross-play Minemas event.
+ *
+ * All objectives are ordinary block interactions, so Java and Geyser/Floodgate
+ * clients use the same server-side path. Stations are configured by an admin
+ * with /minemas station <type> <id> <x> <y> <z>.
+ */
+public final class MinemasFabricEntrypoint implements ModInitializer {
+    private static final String DEFAULT_DIMENSION = "minecraft:overworld";
+    private static final Path FILE = Path.of("config", "minemas.properties");
+    private static final Set<String> TYPES = Set.of(
+            "parcel_pickup", "parcel_delivery", "snowglobe",
+            "gingerbread_ingredient", "gingerbread_board",
+            "reindeer_checkpoint", "star"
+    );
+
+    private final Map<String, Station> stations = new HashMap<>();
+    private final Map<UUID, PlayerProgress> players = new HashMap<>();
+    private String mainDimension = DEFAULT_DIMENSION;
+    private String roundId = UUID.randomUUID().toString();
+    private boolean active;
+    private long endsAt;
+    private int starProgress;
+
+    @Override
+    public void onInitialize() {
+        load();
+        UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+            if (!(player instanceof ServerPlayer serverPlayer) || hand != InteractionHand.MAIN_HAND) {
+                return InteractionResult.PASS;
+            }
+            if (!active || !mainDimension.equals(world.dimension().identifier().toString())) {
+                return InteractionResult.PASS;
+            }
+            Station station = stations.get(key(world.dimension().identifier().toString(), hit.getBlockPos()));
+            if (station == null) return InteractionResult.PASS;
+            if (Instant.now().toEpochMilli() >= endsAt) {
+                finish(serverPlayer.server);
+                return InteractionResult.FAIL;
+            }
+            if (handle(serverPlayer, station)) {
+                save();
+                return InteractionResult.SUCCESS;
+            }
+            return InteractionResult.FAIL;
+        });
+
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+                dispatcher.register(Commands.literal("minemas")
+                        .executes(ctx -> status(ctx.getSource().getPlayerOrException()))
+                        .then(Commands.literal("join")
+                                .executes(ctx -> join(ctx.getSource().getPlayerOrException())))
+                        .then(Commands.literal("status")
+                                .executes(ctx -> status(ctx.getSource().getPlayerOrException())))
+                        .then(Commands.literal("start").requires(source -> source.hasPermission(2))
+                                .executes(ctx -> start(ctx.getSource().getServer(), 30))
+                                .then(Commands.argument("minutes", IntegerArgumentType.integer(1, 180))
+                                        .executes(ctx -> start(ctx.getSource().getServer(),
+                                                IntegerArgumentType.getInteger(ctx, "minutes")))))
+                        .then(Commands.literal("stop").requires(source -> source.hasPermission(2))
+                                .executes(ctx -> stop(ctx.getSource().getServer())))
+                        .then(Commands.literal("dimension").requires(source -> source.hasPermission(2))
+                                .then(Commands.argument("id", StringArgumentType.word())
+                                        .executes(ctx -> setDimension(ctx.getSource().getPlayerOrException(),
+                                                StringArgumentType.getString(ctx, "id")))))
+                        .then(Commands.literal("station").requires(source -> source.hasPermission(2))
+                                .then(Commands.argument("type", StringArgumentType.word())
+                                        .then(Commands.argument("id", StringArgumentType.word())
+                                                .then(Commands.argument("x", IntegerArgumentType.integer())
+                                                        .then(Commands.argument("y", IntegerArgumentType.integer())
+                                                                .then(Commands.argument("z", IntegerArgumentType.integer())
+                                                                        .executes(ctx -> setStation(
+                                                                                ctx.getSource().getPlayerOrException(),
+                                                                                StringArgumentType.getString(ctx, "type"),
+                                                                                StringArgumentType.getString(ctx, "id"),
+                                                                                IntegerArgumentType.getInteger(ctx, "x"),
+                                                                                IntegerArgumentType.getInteger(ctx, "y"),
+                                                                                IntegerArgumentType.getInteger(ctx, "z")))))))))
+                        .then(Commands.literal("leaderboard")
+                                .executes(ctx -> leaderboard(ctx.getSource().getPlayerOrException()))));
+    }
+
+    private boolean handle(ServerPlayer player, Station station) {
+        PlayerProgress p = players.computeIfAbsent(player.getUUID(), ignored -> new PlayerProgress());
+        switch (station.type()) {
+            case "parcel_pickup" -> {
+                p.parcels = Math.min(5, p.parcels + 1);
+                tell(player, "Parcel collected", "Deliver it to a festive stall.");
+            }
+            case "parcel_delivery" -> {
+                if (p.parcels < 1) return false;
+                p.parcels--;
+                p.deliveries++;
+                p.tokens++;
+                tell(player, "Parcel delivered!", "+1 Minemas light token.");
+            }
+            case "snowglobe" -> {
+                if (!p.snowglobes.add(station.id())) return false;
+                p.tokens++;
+                p.score += 10;
+                tell(player, "Snowglobe discovered!", "+10 points and 1 light token.");
+            }
+            case "gingerbread_ingredient" -> {
+                p.ingredients = Math.min(12, p.ingredients + 1);
+                tell(player, "Ingredient gathered", "Contribute ingredients at the workshop board.");
+            }
+            case "gingerbread_board" -> {
+                if (p.ingredients < 3) return false;
+                p.ingredients -= 3;
+                p.workshopBuilds++;
+                p.tokens++;
+                p.score += 15;
+                tell(player, "Gingerbread build completed!", "+15 points and 1 light token.");
+            }
+            case "reindeer_checkpoint" -> {
+                int checkpoint;
+                try { checkpoint = Integer.parseInt(station.id()); }
+                catch (NumberFormatException ignored) { return false; }
+                if (checkpoint != p.nextCheckpoint) return false;
+                p.nextCheckpoint++;
+                p.score += 5;
+                if (checkpoint >= 3) {
+                    p.nextCheckpoint = 1;
+                    p.rallies++;
+                    p.tokens++;
+                    tell(player, "Reindeer route complete!", "+5 points and 1 light token.");
+                } else {
+                    tell(player, "Checkpoint " + checkpoint + " cleared", "Continue to checkpoint " + (checkpoint + 1) + ".");
+                }
+            }
+            case "star" -> {
+                if (p.tokens < 1) return false;
+                p.tokens--;
+                p.starContributions++;
+                p.score += 2;
+                starProgress++;
+                tell(player, "Light contributed!", "The Star of Minemas grows brighter.");
+            }
+            default -> { return false; }
+        }
+        return true;
+    }
+
+    private int start(MinecraftServer server, int minutes) {
+        active = true;
+        roundId = UUID.randomUUID().toString();
+        endsAt = Instant.now().toEpochMilli() + minutes * 60_000L;
+        players.clear();
+        starProgress = 0;
+        save();
+        announce(server, "MINEMAS", "The five festive challenges are now open!");
+        return 1;
+    }
+
+    private int stop(MinecraftServer server) {
+        active = false;
+        save();
+        announce(server, "MINEMAS", "This event round has ended. Thank you for participating!");
+        return 1;
+    }
+
+    private void finish(MinecraftServer server) {
+        if (!active) return;
+        active = false;
+        save();
+        announce(server, "MINEMAS", "Round complete! Check /minemas leaderboard.");
+    }
+
+    private int join(ServerPlayer player) {
+        if (!active || Instant.now().toEpochMilli() >= endsAt) {
+            player.sendSystemMessage(Component.literal("§cMinemas is not currently accepting participants."));
+            return 0;
+        }
+        if (!mainDimension.equals(player.level().dimension().identifier().toString())) {
+            player.sendSystemMessage(Component.literal("§cMinemas activities are only available in the Main World."));
+            return 0;
+        }
+        players.computeIfAbsent(player.getUUID(), ignored -> new PlayerProgress());
+        save();
+        player.sendSystemMessage(Component.literal("§aYou joined Minemas! Find the event stations around the Main World."));
+        return 1;
+    }
+
+    private int status(ServerPlayer player) {
+        PlayerProgress p = players.get(player.getUUID());
+        player.sendSystemMessage(Component.literal(active
+                ? "§b§lMINEMAS §8| §aActive §8| §f" + Math.max(0, (endsAt - Instant.now().toEpochMilli()) / 60_000) + " min remaining"
+                : "§b§lMINEMAS §8| §7Inactive"));
+        if (p != null) player.sendSystemMessage(Component.literal("§7Score: §f" + p.score
+                + " §8| §7Deliveries: §f" + p.deliveries + " §8| §7Snowglobes: §f" + p.snowglobes.size()
+                + " §8| §7Light tokens: §f" + p.tokens));
+        player.sendSystemMessage(Component.literal("§7Use §f/minemas join §7to participate when the event is active."));
+        return 1;
+    }
+
+    private int leaderboard(ServerPlayer viewer) {
+        players.entrySet().stream()
+                .sorted((a, b) -> Integer.compare(b.getValue().score, a.getValue().score))
+                .limit(10)
+                .forEach(entry -> viewer.sendSystemMessage(Component.literal("§e" + entry.getKey()
+                        + " §8— §f" + entry.getValue().score + " points")));
+        return 1;
+    }
+
+    private int setDimension(ServerPlayer player, String dimension) {
+        if (!dimension.contains(":")) {
+            player.sendSystemMessage(Component.literal("§cUse a namespaced dimension ID, e.g. minecraft:overworld."));
+            return 0;
+        }
+        mainDimension = dimension;
+        save();
+        player.sendSystemMessage(Component.literal("§aMinemas Main World set to " + dimension));
+        return 1;
+    }
+
+    private int setStation(ServerPlayer player, String type, String id, int x, int y, int z) {
+        if (!TYPES.contains(type)) {
+            player.sendSystemMessage(Component.literal("§cUnknown station type. Valid: " + String.join(", ", TYPES)));
+            return 0;
+        }
+        String dimension = player.level().dimension().identifier().toString();
+        if (!dimension.equals(mainDimension)) {
+            player.sendSystemMessage(Component.literal("§cConfigure Minemas stations while standing in the Main World."));
+            return 0;
+        }
+        stations.put(key(dimension, new BlockPos(x, y, z)), new Station(type, id, x, y, z, dimension));
+        save();
+        player.sendSystemMessage(Component.literal("§aMinemas station set: " + type + " " + id + " at " + x + " " + y + " " + z));
+        return 1;
+    }
+
+    private void announce(MinecraftServer server, String title, String subtitle) {
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            player.connection.send(new ClientboundSetTitleTextPacket(Component.literal("§b§l" + title)));
+            player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal("§f" + subtitle)));
+        }
+    }
+
+    private void tell(ServerPlayer player, String title, String subtitle) {
+        player.sendSystemMessage(Component.literal("§b" + title + " §8— §f" + subtitle));
+    }
+
+    private static String key(String dimension, BlockPos pos) {
+        return dimension + "|" + pos.getX() + "|" + pos.getY() + "|" + pos.getZ();
+    }
+
+    private void save() {
+        try {
+            Files.createDirectories(FILE.getParent());
+            Properties p = new Properties();
+            p.setProperty("dimension", mainDimension);
+            p.setProperty("round", roundId);
+            p.setProperty("active", Boolean.toString(active));
+            p.setProperty("endsAt", Long.toString(endsAt));
+            p.setProperty("starProgress", Integer.toString(starProgress));
+            for (Station s : stations.values()) {
+                p.setProperty("station." + s.dimension() + "|" + s.x() + "|" + s.y() + "|" + s.z(),
+                        s.type() + "," + s.id());
+            }
+            for (Map.Entry<UUID, PlayerProgress> entry : players.entrySet()) {
+                PlayerProgress v = entry.getValue();
+                String prefix = "player." + entry.getKey() + ".";
+                p.setProperty(prefix + "stats", v.score + "," + v.parcels + "," + v.deliveries + ","
+                        + v.ingredients + "," + v.workshopBuilds + "," + v.nextCheckpoint + ","
+                        + v.rallies + "," + v.tokens + "," + v.starContributions);
+                p.setProperty(prefix + "snowglobes", String.join(";", v.snowglobes));
+            }
+            Path tmp = FILE.resolveSibling(FILE.getFileName() + ".tmp");
+            try (OutputStream out = Files.newOutputStream(tmp)) { p.store(out, "Minemas cross-play event state"); }
+            try { Files.move(tmp, FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
+            catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
+                Files.move(tmp, FILE, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (Exception error) {
+            ForgeSoloFabric.LOGGER.error("Could not persist Minemas state", error);
+        }
+    }
+
+    private void load() {
+        if (!Files.exists(FILE)) return;
+        try (InputStream in = Files.newInputStream(FILE)) {
+            Properties p = new Properties();
+            p.load(in);
+            mainDimension = p.getProperty("dimension", DEFAULT_DIMENSION);
+            roundId = p.getProperty("round", roundId);
+            active = Boolean.parseBoolean(p.getProperty("active", "false"));
+            endsAt = Long.parseLong(p.getProperty("endsAt", "0"));
+            starProgress = Integer.parseInt(p.getProperty("starProgress", "0"));
+            if (active && Instant.now().toEpochMilli() >= endsAt) active = false;
+            for (String name : p.stringPropertyNames()) {
+                if (name.startsWith("station.")) {
+                    String[] coords = name.substring("station.".length()).split("\\|");
+                    String[] values = p.getProperty(name, "").split(",", 2);
+                    if (coords.length == 4 && values.length == 2) {
+                        stations.put(name.substring("station.".length()), new Station(
+                                values[0], values[1], Integer.parseInt(coords[1]),
+                                Integer.parseInt(coords[2]), Integer.parseInt(coords[3]), coords[0]));
+                    }
+                }
+                if (name.startsWith("player.") && name.endsWith(".stats")) {
+                    UUID id = UUID.fromString(name.substring(7, name.length() - 6));
+                    String[] v = p.getProperty(name, "").split(",");
+                    if (v.length == 9) {
+                        PlayerProgress state = new PlayerProgress();
+                        state.score = Integer.parseInt(v[0]); state.parcels = Integer.parseInt(v[1]);
+                        state.deliveries = Integer.parseInt(v[2]); state.ingredients = Integer.parseInt(v[3]);
+                        state.workshopBuilds = Integer.parseInt(v[4]); state.nextCheckpoint = Integer.parseInt(v[5]);
+                        state.rallies = Integer.parseInt(v[6]); state.tokens = Integer.parseInt(v[7]);
+                        state.starContributions = Integer.parseInt(v[8]);
+                        players.put(id, state);
+                    }
+                }
+                if (name.startsWith("player.") && name.endsWith(".snowglobes")) {
+                    UUID id = UUID.fromString(name.substring(7, name.length() - 10));
+                    PlayerProgress state = players.computeIfAbsent(id, ignored -> new PlayerProgress());
+                    String raw = p.getProperty(name, "");
+                    if (!raw.isBlank()) state.snowglobes.addAll(Set.of(raw.split(";")));
+                }
+            }
+        } catch (Exception error) {
+            ForgeSoloFabric.LOGGER.error("Could not load Minemas state; event is disabled for safety.", error);
+            active = false;
+        }
+    }
+
+    private record Station(String type, String id, int x, int y, int z, String dimension) { }
+
+    private static final class PlayerProgress {
+        int score;
+        int parcels;
+        int deliveries;
+        int ingredients;
+        int workshopBuilds;
+        int nextCheckpoint = 1;
+        int rallies;
+        int tokens;
+        int starContributions;
+        final Set<String> snowglobes = new HashSet<>();
+    }
+}
