@@ -110,21 +110,21 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                     .then(Commands.argument("id", StringArgumentType.word())
                             .executes(ctx -> setDimension(ctx.getSource().getPlayerOrException(),
                                     StringArgumentType.getString(ctx, "id"))));
+            var stationZ = Commands.argument("z", IntegerArgumentType.integer())
+                    .executes(ctx -> setStation(
+                            ctx.getSource().getPlayerOrException(),
+                            StringArgumentType.getString(ctx, "type"),
+                            StringArgumentType.getString(ctx, "id"),
+                            IntegerArgumentType.getInteger(ctx, "x"),
+                            IntegerArgumentType.getInteger(ctx, "y"),
+                            IntegerArgumentType.getInteger(ctx, "z")));
+            var stationY = Commands.argument("y", IntegerArgumentType.integer()).then(stationZ);
+            var stationX = Commands.argument("x", IntegerArgumentType.integer()).then(stationY);
+            var stationId = Commands.argument("id", StringArgumentType.word()).then(stationX);
             var stationCommand = Commands.literal("station")
                     .requires(source -> source.isPlayer()
                             && ForgeSoloFabric.isAdmin((ServerPlayer) source.getEntity()))
-                    .then(Commands.argument("type", StringArgumentType.word())
-                            .then(Commands.argument("id", StringArgumentType.word())
-                                    .then(Commands.argument("x", IntegerArgumentType.integer())
-                                            .then(Commands.argument("y", IntegerArgumentType.integer())
-                                                    .then(Commands.argument("z", IntegerArgumentType.integer())
-                                                            .executes(ctx -> setStation(
-                                                                    ctx.getSource().getPlayerOrException(),
-                                                                    StringArgumentType.getString(ctx, "type"),
-                                                                    StringArgumentType.getString(ctx, "id"),
-                                                                    IntegerArgumentType.getInteger(ctx, "x"),
-                                                                    IntegerArgumentType.getInteger(ctx, "y"),
-                                                                    IntegerArgumentType.getInteger(ctx, "z")))))));
+                    .then(Commands.argument("type", StringArgumentType.word()).then(stationId));
             root.then(startCommand);
             root.then(stopCommand);
             root.then(dimensionCommand);
