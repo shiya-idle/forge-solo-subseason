@@ -83,39 +83,54 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
             return InteractionResult.FAIL;
         });
 
-        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
-                dispatcher.register(Commands.literal("minemas")
-                        .executes(ctx -> status(ctx.getSource().getPlayerOrException()))
-                        .then(Commands.literal("join")
-                                .executes(ctx -> join(ctx.getSource().getPlayerOrException())))
-                        .then(Commands.literal("status")
-                                .executes(ctx -> status(ctx.getSource().getPlayerOrException())))
-                        .then(Commands.literal("start").requires(source -> source.isPlayer() && ForgeSoloFabric.isAdmin((ServerPlayer) source.getEntity()))
-                                .executes(ctx -> start(ctx.getSource().getServer(), 30))
-                                .then(Commands.argument("minutes", IntegerArgumentType.integer(1, 180))
-                                        .executes(ctx -> start(ctx.getSource().getServer(),
-                                                IntegerArgumentType.getInteger(ctx, "minutes")))))
-                        .then(Commands.literal("stop").requires(source -> source.isPlayer() && ForgeSoloFabric.isAdmin((ServerPlayer) source.getEntity()))
-                                .executes(ctx -> stop(ctx.getSource().getServer())))
-                        .then(Commands.literal("dimension").requires(source -> source.isPlayer() && ForgeSoloFabric.isAdmin((ServerPlayer) source.getEntity()))
-                                .then(Commands.argument("id", StringArgumentType.word())
-                                        .executes(ctx -> setDimension(ctx.getSource().getPlayerOrException(),
-                                                StringArgumentType.getString(ctx, "id")))))
-                        .then(Commands.literal("station").requires(source -> source.isPlayer() && ForgeSoloFabric.isAdmin((ServerPlayer) source.getEntity()))
-                                .then(Commands.argument("type", StringArgumentType.word())
-                                        .then(Commands.argument("id", StringArgumentType.word())
-                                                .then(Commands.argument("x", IntegerArgumentType.integer())
-                                                        .then(Commands.argument("y", IntegerArgumentType.integer())
-                                                                .then(Commands.argument("z", IntegerArgumentType.integer())
-                                                                        .executes(ctx -> setStation(
-                                                                                ctx.getSource().getPlayerOrException(),
-                                                                                StringArgumentType.getString(ctx, "type"),
-                                                                                StringArgumentType.getString(ctx, "id"),
-                                                                                IntegerArgumentType.getInteger(ctx, "x"),
-                                                                                IntegerArgumentType.getInteger(ctx, "y"),
-                                                                                IntegerArgumentType.getInteger(ctx, "z")))))))))
-                        .then(Commands.literal("leaderboard")
-                                .executes(ctx -> leaderboard(ctx.getSource().getPlayerOrException()))));
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
+            var root = Commands.literal("minemas")
+                    .executes(ctx -> status(ctx.getSource().getPlayerOrException()))
+                    .then(Commands.literal("join")
+                            .executes(ctx -> join(ctx.getSource().getPlayerOrException())))
+                    .then(Commands.literal("status")
+                            .executes(ctx -> status(ctx.getSource().getPlayerOrException())))
+                    .then(Commands.literal("leaderboard")
+                            .executes(ctx -> leaderboard(ctx.getSource().getPlayerOrException())));
+
+            var startCommand = Commands.literal("start")
+                    .requires(source -> source.isPlayer()
+                            && ForgeSoloFabric.isAdmin((ServerPlayer) source.getEntity()))
+                    .executes(ctx -> start(ctx.getSource().getServer(), 30))
+                    .then(Commands.argument("minutes", IntegerArgumentType.integer(1, 180))
+                            .executes(ctx -> start(ctx.getSource().getServer(),
+                                    IntegerArgumentType.getInteger(ctx, "minutes"))));
+            var stopCommand = Commands.literal("stop")
+                    .requires(source -> source.isPlayer()
+                            && ForgeSoloFabric.isAdmin((ServerPlayer) source.getEntity()))
+                    .executes(ctx -> stop(ctx.getSource().getServer()));
+            var dimensionCommand = Commands.literal("dimension")
+                    .requires(source -> source.isPlayer()
+                            && ForgeSoloFabric.isAdmin((ServerPlayer) source.getEntity()))
+                    .then(Commands.argument("id", StringArgumentType.word())
+                            .executes(ctx -> setDimension(ctx.getSource().getPlayerOrException(),
+                                    StringArgumentType.getString(ctx, "id"))));
+            var stationCommand = Commands.literal("station")
+                    .requires(source -> source.isPlayer()
+                            && ForgeSoloFabric.isAdmin((ServerPlayer) source.getEntity()))
+                    .then(Commands.argument("type", StringArgumentType.word())
+                            .then(Commands.argument("id", StringArgumentType.word())
+                                    .then(Commands.argument("x", IntegerArgumentType.integer())
+                                            .then(Commands.argument("y", IntegerArgumentType.integer())
+                                                    .then(Commands.argument("z", IntegerArgumentType.integer())
+                                                            .executes(ctx -> setStation(
+                                                                    ctx.getSource().getPlayerOrException(),
+                                                                    StringArgumentType.getString(ctx, "type"),
+                                                                    StringArgumentType.getString(ctx, "id"),
+                                                                    IntegerArgumentType.getInteger(ctx, "x"),
+                                                                    IntegerArgumentType.getInteger(ctx, "y"),
+                                                                    IntegerArgumentType.getInteger(ctx, "z")))))));
+            root.then(startCommand);
+            root.then(stopCommand);
+            root.then(dimensionCommand);
+            root.then(stationCommand);
+            dispatcher.register(root);
+        });
     }
 
     private boolean handle(ServerPlayer player, Station station) {
