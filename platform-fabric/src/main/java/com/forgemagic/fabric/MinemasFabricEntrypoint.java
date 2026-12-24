@@ -354,20 +354,23 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                     UUID id = UUID.fromString(name.substring(7, name.length() - 6));
                     String[] v = p.getProperty(name, "").split(",");
                     if (v.length == 9) {
-                        PlayerProgress state = new PlayerProgress();
+                        PlayerProgress state = players.computeIfAbsent(id, ignored -> new PlayerProgress());
                         state.score = Integer.parseInt(v[0]); state.parcels = Integer.parseInt(v[1]);
                         state.deliveries = Integer.parseInt(v[2]); state.ingredients = Integer.parseInt(v[3]);
                         state.workshopBuilds = Integer.parseInt(v[4]); state.nextCheckpoint = Integer.parseInt(v[5]);
                         state.rallies = Integer.parseInt(v[6]); state.tokens = Integer.parseInt(v[7]);
                         state.starContributions = Integer.parseInt(v[8]);
-                        players.put(id, state);
                     }
                 }
                 if (name.startsWith("player.") && name.endsWith(".snowglobes")) {
                     UUID id = UUID.fromString(name.substring(7, name.length() - 11));
                     PlayerProgress state = players.computeIfAbsent(id, ignored -> new PlayerProgress());
                     String raw = p.getProperty(name, "");
-                    if (!raw.isBlank()) state.snowglobes.addAll(Set.of(raw.split(";")));
+                    if (!raw.isBlank()) {
+                        for (String globe : raw.split(";")) {
+                            if (!globe.isBlank()) state.snowglobes.add(globe);
+                        }
+                    }
                 }
             }
         } catch (Exception error) {
