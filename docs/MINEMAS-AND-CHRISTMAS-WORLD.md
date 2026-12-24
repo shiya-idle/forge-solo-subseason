@@ -1,0 +1,66 @@
+# Minemas seasonal event and Christmas world expansion
+
+## Scope
+
+- The event is called **Minemas**.
+- The event takes place only in the primary overworld (the server's configured main world).
+- Every online player receives the event title announcement regardless of their current dimension.
+- Only players physically in the main overworld may join, score, or interact with event objectives.
+- All five activities are independently playable. Solo participation and party/team participation are both supported.
+- Event progress and rewards must be tracked by UUID, not player name.
+- Participation must not require PvP, item loss, or access to another dimension.
+- Event progress must be persisted and duplicate objective claims must be rejected.
+
+## Five activities
+
+### 1. Parcel Dash
+A route-based delivery activity. Players collect marked parcels from several pickup points and deliver them to the matching festive stalls before the round timer expires. Solo players can complete a route; teams can split pickup and delivery routes. Score is based on completed deliveries, not raw item drops.
+
+### 2. Snowglobe Search
+A world exploration activity. A round reveals clues to several hidden snowglobes in the main overworld. Each UUID can claim each clue reward once per round. Teams can share clue-solving, but a single pickup cannot be duplicated by relogging or swapping dimensions.
+
+### 3. Gingerbread Workshop
+A cooperative crafting-and-assembly activity. Players gather event-provided ingredients from marked stations and contribute them to a shared recipe board to complete themed builds. Ingredients are virtual event progress, not valuable survival inventory items.
+
+### 4. Reindeer Route Rally
+A timed checkpoint course through a marked route in the main overworld. It is a movement and navigation challenge with optional team relay scoring. Checkpoints validate order and distance server-side; no client-submitted times are trusted.
+
+### 5. Star of Minemas
+A server-wide cooperative finale. Players contribute light tokens earned in any of the other activities to restore a giant festive star at the event plaza. Contributions count once per UUID per token tier; progress is shared globally. The finale remains available even to players who only want to participate in this activity.
+
+## Event lifecycle and safety
+
+- Admin-controlled start, stop, pause, and status operations.
+- Configurable main-world dimension identifier, event plaza, duration, and activity locations.
+- A single global announcement uses title/subtitle packets for all online players, regardless of dimension.
+- Joining and objective interaction are rejected outside the configured main-world dimension.
+- A player changing dimension during an activity pauses their personal objective state; it does not award completion.
+- Rewards are bounded, UUID-based, and issued once. No direct valuable survival item drops are required.
+- Server restart restores event state and prevents already-claimed rewards from being repeated.
+- The event must not alter the protected Christmas dimension or the main world's normal terrain outside configured event structures.
+
+## Christmas world expansion
+
+The repository identifies the protected Christmas test dimension as fern:forge_christmas_test. Keep it protected from ordinary player block edits, item use, and hostile entity loading.
+
+Expand the world with a connected festive district around its existing spawn:
+- Grand Christmas tree plaza with gift display and paths.
+- Snowy cottage neighborhood with varied rooflines and lit interiors.
+- Santa's workshop and toy assembly hall.
+- Reindeer stable and sleigh landing platform.
+- Gingerbread bakery and candy-cane market.
+- Frozen pond skating plaza and warming hut.
+- Snow-covered train station and short scenic rail loop.
+- Ice palace lookout and aurora terrace.
+- Small forest cabins, bridges, lantern trails, and decorative snow sculptures.
+
+Avoid replacing existing builds. New structures should be placed in surveyed empty areas and linked with paths. The target world-border diameter is **100,000 blocks**, centered on the existing world center (normally 0,0): 50,000 blocks from center in each horizontal direction. Do not pre-generate the entire border; generate chunks only as players explore.
+
+## Implementation gates
+
+1. Inspect actual server main-world and Christmas-world identifiers, spawn coordinates, and current world save before placing structures.
+2. Implement Minemas in the Fabric server module with tests for dimension gating, UUID reward idempotency, restart persistence, and global announcements.
+3. Add world-border configuration/instructions for the Christmas dimension without changing the main-world border.
+4. Build and run CI.
+5. Validate structure placement on a copy of the Christmas world before touching the live save.
+6. Do not deploy automatically; provide a backup-first installation plan.
