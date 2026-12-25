@@ -13,6 +13,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.LevelResource;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,7 +22,7 @@ import java.util.*;
 public final class ChristmasWorldGenerator implements ModInitializer {
     public static final String DIMENSION = "fern:forge_christmas_test";
     private static final int SX = 140, SY = 22, SZ = 103, GROUND = SY - 1, BATCH = 160;
-    private static final Path MARKER = Path.of("config", "forge-christmas-world-generated.properties");
+    private static Path marker(ServerLevel level) { return level.getServer().getWorldPath(LevelResource.ROOT).resolve("data/forge-christmas-world-generated.properties"); }
     private static BuildJob job;
 
     @Override public void onInitialize() {
@@ -40,7 +41,7 @@ public final class ChristmasWorldGenerator implements ModInitializer {
     }
     private static int preview(ServerPlayer p) {
         if (!rightDimension(p)) return tell(p, "§cRun this inside " + DIMENSION + ".");
-        if (job != null || Files.exists(MARKER)) return tell(p, "§cA build is running or this world was already generated.");
+        if (job != null || Files.exists(marker((ServerLevel)p.level()))) return tell(p, "§cA build is running or this world was already generated.");
         List<Place> plan = plan();
         int conflicts = conflicts((ServerLevel)p.level(), plan);
         p.sendSystemMessage(Component.literal("§6MINEMAS WORLD PREVIEW"));
@@ -67,9 +68,10 @@ public final class ChristmasWorldGenerator implements ModInitializer {
 
     private static int conflicts(ServerLevel level, List<Place> plan) {
         int count = 0;
+        Set<Long> loadedChunks = new HashSet<>();
         for (Place place : plan) {
-            // Load each target chunk during preflight so distant districts are checked too.
-            level.getChunkAt(place.pos);
+            long chunkKey = (((long)(place.pos.getX() >> 4)) << 32) ^ ((place.pos.getZ() >> 4) & 0xffffffffL);
+            if (loadedChunks.add(chunkKey)) level.getChunkAt(place.pos);
             BlockState current = level.getBlockState(place.pos);
             if (!(current.isAir() || current.is(Blocks.SNOW) || current.is(Blocks.GRASS_BLOCK)
                     || current.is(Blocks.DIRT) || current.is(Blocks.SNOW_BLOCK))) count++;
@@ -81,14 +83,17 @@ public final class ChristmasWorldGenerator implements ModInitializer {
         if (current == null) return;
         try {
             int stop = Math.min(current.index + BATCH, current.plan.size());
+            Set<Long> loadedChunks = new HashSet<>();
             while (current.index < stop) {
                 Place place = current.plan.get(current.index++);
-                current.level.getChunkAt(place.pos);
+                long chunkKey = (((long)(place.pos.getX() >> 4)) << 32) ^ ((place.pos.getZ() >> 4) & 0xffffffffL);
+                if (loadedChunks.add(chunkKey)) current.level.getChunkAt(place.pos);
                 ChristmasWorldWritePermit.run(() -> current.level.setBlock(place.pos, place.state, 3));
             }
             if (current.index == current.plan.size()) {
-                Files.createDirectories(MARKER.getParent());
-                Files.writeString(MARKER, "dimension=" + DIMENSION + "\nanchor=" + SX + "," + SY + "," + SZ
+                Path marker = marker(current.level);
+                Files.createDirectories(marker.getParent());
+                Files.writeString(marker, "dimension=" + DIMENSION + "\nanchor=" + SX + "," + SY + "," + SZ
                         + "\nblocks=" + current.plan.size() + "\n");
                 ServerPlayer owner = server.getPlayerList().getPlayer(current.owner);
                 if (owner != null) tell(owner, "§aMINEMAS CHRISTMAS WORLD COMPLETE — " + current.plan.size() + " blocks.");
@@ -182,14 +187,16 @@ public final class ChristmasWorldGenerator implements ModInitializer {
         int w=27,d=21,x0=cx-w/2,z0=cz-d/2;
         for(int x=0;x<w;x++)for(int z=0;z<d;z++){
             put(o,u,x0+x,y,z0+z,Blocks.PACKED_ICE);
-            if(x==0||z==0||x==w-1||z==d-1)for(int h=1;h<=9;h++)
-                put(o,u,x0+x,y+h,z0+z,(x==0||x==w-1)&&(z==0||z==d-1)?Blocks.BLUE_ICE:Blocks.ICE);
+            if(x==0||z==0||x==w-1||z==d-1)for(int h=1;h<=9;h++){
+                boolean entrance = z == 0 && Math.abs(x - w / 2) <= 1 && h <= 5;
+                if (!entrance) put(o,u,x0+x,y+h,z0+z,(x==0||x==w-1)&&(z==0||z==d-1)?Blocks.BLUE_ICE:Blocks.ICE);
+            }
         }
         for(int layer=0;layer<7;layer++){int in=layer+1;
             for(int x=in;x<w-in;x++){put(o,u,x0+x,y+10+layer,z0+in,Blocks.PACKED_ICE);put(o,u,x0+x,y+10+layer,z0+d-1-in,Blocks.PACKED_ICE);}
             for(int z=in;z<d-in;z++){put(o,u,x0+in,y+10+layer,z0+z,Blocks.PACKED_ICE);put(o,u,x0+w-1-in,y+10+layer,z0+z,Blocks.PACKED_ICE);}
         }
-        for(int h=1;h<=5;h++)for(int dx=-1;dx<=1;dx++)put(o,u,cx+dx,y+h,z0,Blocks.AIR);
+        
         put(o,u,cx,y+11,cz,Blocks.SEA_LANTERN);
         for(int dx=-14;dx<=14;dx+=7){put(o,u,cx+dx,y+1,cz-13,Blocks.SEA_LANTERN);put(o,u,cx+dx,y+1,cz+13,Blocks.SEA_LANTERN);}
         disk(o,u,cx,y,cz-19,8,Blocks.SNOW_BLOCK);
