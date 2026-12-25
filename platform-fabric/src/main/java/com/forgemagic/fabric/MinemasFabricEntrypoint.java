@@ -41,7 +41,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
     private static final String DEFAULT_DIMENSION = "minecraft:overworld";
     private static final Path FILE = Path.of("config", "minemas.properties");
     private static final Set<String> TYPES = Set.of(
-            "parcel_pickup", "parcel_delivery", "snowglobe",
+            "parcel_pickup", "parcel_delivery", "snowglobe", "snowglobe_clue",
             "gingerbread_ingredient", "gingerbread_board",
             "reindeer_checkpoint", "star"
     );
@@ -502,6 +502,8 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                         + v.rallyStartedAt + "," + v.bestRallyMillis);
                 p.setProperty(prefix + "name", v.playerName == null ? "" : v.playerName);
                 p.setProperty(prefix + "snowglobes", String.join(";", v.snowglobes));
+                p.setProperty(prefix + "clues", String.join(";", v.clueAreas));
+                v.activities.save(p, prefix + "activity.");
             }
             Path tmp = FILE.resolveSibling(FILE.getFileName() + ".tmp");
             try (OutputStream out = Files.newOutputStream(tmp)) { p.store(out, "Minemas cross-play event state"); }
@@ -558,6 +560,15 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                     UUID id = UUID.fromString(name.substring(7, name.length() - 5));
                     PlayerProgress state = players.computeIfAbsent(id, ignored -> new PlayerProgress());
                     state.playerName = p.getProperty(name, "");
+                    state.activities.load(p, "player." + id + ".activity.");
+                }
+                if (name.startsWith("player.") && name.endsWith(".clues")) {
+                    UUID id = UUID.fromString(name.substring(7, name.length() - 6));
+                    PlayerProgress state = players.computeIfAbsent(id, ignored -> new PlayerProgress());
+                    String raw = p.getProperty(name, "");
+                    if (!raw.isBlank()) for (String clue : raw.split(";")) {
+                        if (Set.of("plaza", "forest", "station", "palace").contains(clue)) state.clueAreas.add(clue);
+                    }
                 }
                 if (name.startsWith("player.") && name.endsWith(".snowglobes")) {
                     UUID id = UUID.fromString(name.substring(7, name.length() - 11));
@@ -592,5 +603,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
         long rallyStartedAt;
         long bestRallyMillis;
         final Set<String> snowglobes = new HashSet<>();
+        final Set<String> clueAreas = new HashSet<>();
+        final MinemasActivityProgress activities = new MinemasActivityProgress();
     }
 }
