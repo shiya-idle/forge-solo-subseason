@@ -167,33 +167,62 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
         int previousScore = p.score;
         switch (station.type()) {
             case "parcel_pickup" -> {
-                p.parcels = Math.min(5, p.parcels + 1);
-                tell(player, "Parcel collected", "Deliver it to a festive stall.");
+                if (!p.activities.collectParcel(station.id())) return false;
+                p.parcels = p.activities.totalParcels();
+                tell(player, "Parcel collected", "Deliver it to the matching route stall: " + station.id() + ".");
             }
             case "parcel_delivery" -> {
-                if (p.parcels < 1) return false;
-                p.parcels--;
+                if (!p.activities.deliverParcel(station.id())) return false;
+                p.parcels = p.activities.totalParcels();
                 p.deliveries++;
                 p.tokens++;
-                tell(player, "Parcel delivered!", "+1 Minemas light token.");
+                p.score += 10;
+                tell(player, "Parcel delivered!", "+10 points and 1 Minemas light token.");
+            }
+            case "snowglobe_clue" -> {
+                String clue = switch (station.id()) {
+                    case "plaza" -> "Search around the grand Christmas tree plaza.";
+                    case "forest" -> "Follow the lantern trail through the snowy forest.";
+                    case "station" -> "Search the train platform and nearby snowdrifts.";
+                    case "palace" -> "Explore the frozen approach to the ice palace.";
+                    default -> null;
+                };
+                if (clue == null || !p.clueAreas.add(station.id())) return false;
+                tell(player, "Snowglobe clue discovered", clue);
             }
             case "snowglobe" -> {
+                int separator = station.id().indexOf('_');
+                String area = separator > 0 ? station.id().substring(0, separator) : "";
+                if (Set.of("plaza", "forest", "station", "palace").contains(area)
+                        && !p.clueAreas.contains(area)) {
+                    tell(player, "A clue is missing", "Find the " + area + " clue station first.");
+                    return false;
+                }
                 if (!p.snowglobes.add(station.id())) return false;
                 p.tokens++;
                 p.score += 10;
                 tell(player, "Snowglobe discovered!", "+10 points and 1 light token.");
             }
             case "gingerbread_ingredient" -> {
-                p.ingredients = Math.min(12, p.ingredients + 1);
-                tell(player, "Ingredient gathered", "Contribute ingredients at the workshop board.");
+                if (!p.activities.addIngredient(station.id())) return false;
+                p.ingredients = p.activities.totalIngredients();
+                tell(player, "Ingredient gathered", "Collected " + station.id()
+                        + ". Recipes: house, cookie, star.");
             }
             case "gingerbread_board" -> {
-                if (p.ingredients < 3) return false;
-                p.ingredients -= 3;
+                if (!p.activities.craft(station.id())) return false;
+                p.ingredients = p.activities.totalIngredients();
                 p.workshopBuilds++;
                 p.tokens++;
-                p.score += 15;
-                tell(player, "Gingerbread build completed!", "+15 points and 1 light token.");
+                int points = switch (station.id()) {
+                    case "house" -> 25;
+                    case "cookie" -> 15;
+                    case "star" -> 20;
+                    default -> 0;
+                };
+                p.score += points;
+                tell(player, "Gingerbread " + station.id() + " completed!",
+                        "+" + points + " points and 1 light token.");
             }
             case "reindeer_checkpoint" -> {
                 int checkpoint;
@@ -233,7 +262,13 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                 p.starContributions++;
                 p.score += 2;
                 starProgress++;
-                tell(player, "Light contributed!", "The Star of Minemas grows brighter.");
+                int milestone = starProgress == 25 ? 25 : starProgress == 100 ? 100
+                        : starProgress == 250 ? 250 : 0;
+                if (milestone > 0) {
+                    announce(player.level().getServer(), "STAR OF MINEMAS",
+                            "The community has contributed " + milestone + " lights!");
+                }
+                tell(player, "Light contributed!", "Community total: " + starProgress + " lights.");
             }
             default -> { return false; }
         }
