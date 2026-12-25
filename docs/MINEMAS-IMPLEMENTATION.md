@@ -18,6 +18,7 @@ The Fabric server module now registers `MinemasFabricEntrypoint`. The event is s
 - `/minemas rewards` — show the current round's reward snapshot and next-round configuration.
 - `/minemas rewards reload` — reload `config/minemas-rewards.properties` for the next round (Fern admin/operator only).
 - `/minemas rewards distribute` — retry unpaid rewards after a round ends (Fern admin/operator only).
+- `/minemas rewards fund <centavos>` — transfer Tomats from the admin's own wallet into the configured Minemas treasury (Fern admin/operator only).
 - `/minemas start [minutes]` — start a fresh round (default 30 minutes; Fern admin/operator only).
 - `/minemas pause` — freeze the timer and disable participation (Fern admin/operator only).
 - `/minemas resume` — continue with the saved remaining duration (Fern admin/operator only).
@@ -81,6 +82,6 @@ enabled=false
 centavos-per-point=0
 max-centavos-per-player=0
 ```
-Set an approved rate and per-player cap, set `enabled=true`, then run `/minemas rewards reload` before starting the next round. The round snapshots that schedule; payouts occur when the round ends. If a payout is interrupted, an admin can retry with `/minemas rewards distribute` before starting another round. Values are integer centavos (100 = TMT 1.00). No reward amount is preselected by this implementation.
+Fund the configured treasury using `/minemas rewards fund <centavos>`; this transfers from the admin's own wallet and does not mint Tomats. Then set an approved rate and per-player cap, set `enabled=true`, and run `/minemas rewards reload` before starting the next round. The round snapshots the rate, cap, and treasury; payouts debit that funded treasury when the round ends. If a payout is interrupted, an admin can retry with `/minemas rewards distribute` before starting another round. Values are integer centavos (100 = TMT 1.00). No reward amount is preselected by this implementation.
 
 The party, objective, reward-config, and durable payout tests are included in CI. Live Java and Bedrock gameplay verification is outstanding.
