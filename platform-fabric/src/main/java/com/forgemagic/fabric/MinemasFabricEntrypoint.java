@@ -56,6 +56,10 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
     private long endsAt;
     private long pausedRemainingMillis;
     private int starProgress;
+    private MinemasRewardConfig rewardConfig = MinemasRewardConfig.disabled();
+    private boolean roundRewardsEnabled;
+    private long roundRewardRate;
+    private long roundRewardCap;
 
     @Override
     public void onInitialize() {
@@ -151,12 +155,24 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                     .requires(source -> source.isPlayer()
                             && ForgeSoloFabric.isAdmin((ServerPlayer) source.getEntity()))
                     .then(Commands.argument("type", StringArgumentType.word()).then(stationId));
+            var rewardsCommand = Commands.literal("rewards")
+                    .executes(ctx -> rewardStatus(ctx.getSource().getPlayerOrException()))
+                    .then(Commands.literal("reload")
+                            .requires(source -> source.isPlayer()
+                                    && ForgeSoloFabric.isAdmin((ServerPlayer) source.getEntity()))
+                            .executes(ctx -> reloadRewards(ctx.getSource().getPlayerOrException())))
+                    .then(Commands.literal("distribute")
+                            .requires(source -> source.isPlayer()
+                                    && ForgeSoloFabric.isAdmin((ServerPlayer) source.getEntity()))
+                            .executes(ctx -> distributeRewards(ctx.getSource().getServer())
+                                    ? 1 : 0));
             root.then(startCommand);
             root.then(stopCommand);
             root.then(pauseCommand);
             root.then(resumeCommand);
             root.then(dimensionCommand);
             root.then(stationCommand);
+            root.then(rewardsCommand);
             dispatcher.register(root);
         });
     }
@@ -277,6 +293,14 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
     }
 
     private int start(MinecraftServer server, int minutes) {
+        if (!distributeRewards(server)) {
+            ForgeSoloFabric.LOGGER.warn("Minemas cannot start a new round while previous round rewards remain unpaid.");
+            return 0;
+        }
+        reloadRewardConfig();
+        roundRewardsEnabled = rewardConfig.enabled();
+        roundRewardRate = rewardConfig.centavosPerPoint();
+        roundRewardCap = rewardConfig.maxCentavosPerPlayer();
         active = true;
         paused = false;
         pausedRemainingMillis = 0;
@@ -295,6 +319,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
         paused = false;
         pausedRemainingMillis = 0;
         save();
+        distributeRewards(server);
         announce(server, "MINEMAS", "This event round has ended. Thank you for participating!");
         return 1;
     }
@@ -333,7 +358,73 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
         paused = false;
         pausedRemainingMillis = 0;
         save();
+        distributeRewards(server);
         announce(server, "MINEMAS", "Round complete! Check /minemas leaderboard.");
+    }
+
+    private void reloadRewardConfig() {
+        try {
+            rewardConfig = MinemasRewardConfig.load(Path.of("config", "minemas-rewards.properties"));
+        } catch (Exception error) {
+            rewardConfig = MinemasRewardConfig.disabled();
+            ForgeSoloFabric.LOGGER.error("Minemas rewards config could not be loaded; rewards are disabled.", error);
+        }
+    }
+
+    private int rewardStatus(ServerPlayer player) {
+        player.sendSystemMessage(Component.literal("§6Minemas rewards §8| §fCurrent round: "
+                + (roundRewardsEnabled ? "enabled" : "disabled")));
+        player.sendSystemMessage(Component.literal("§7Current round rate: §f" + roundRewardRate
+                + " centavos/point §8| §7Player cap: §f" + roundRewardCap + " centavos"));
+        player.sendSystemMessage(Component.literal("§7Next-round config: §f"
+                + (rewardConfig.enabled() ? "enabled" : "disabled")
+                + " §8| §7Rate: §f" + rewardConfig.centavosPerPoint()
+                + " §8| §7Cap: §f" + rewardConfig.maxCentavosPerPlayer()));
+        player.sendSystemMessage(Component.literal("§7Admins: edit config/minemas-rewards.properties, then run /minemas rewards reload."));
+        return 1;
+    }
+
+    private int reloadRewards(ServerPlayer player) {
+        reloadRewardConfig();
+        player.sendSystemMessage(Component.literal("§aMinemas reward config reloaded for the next round."));
+        return rewardStatus(player);
+    }
+
+    private boolean distributeRewards(MinecraftServer server) {
+        if (!roundRewardsEnabled) return true;
+        TomatLedger ledger = TomatEconomyEntrypoint.currentLedger();
+        if (ledger == null) {
+            ForgeSoloFabric.LOGGER.warn("Minemas rewards are enabled but the Tomat ledger is not ready; payout deferred.");
+            return false;
+        }
+        boolean complete = true;
+        for (Map.Entry<UUID, PlayerProgress> entry : players.entrySet()) {
+            long amount;
+            try {
+                amount = Math.min(Math.multiplyExact((long) Math.max(0, entry.getValue().score), roundRewardRate),
+                        roundRewardCap);
+            } catch (ArithmeticException overflow) {
+                amount = roundRewardCap;
+            }
+            if (amount <= 0) continue;
+            String idempotencyKey = "minemas:" + roundId + ":" + entry.getKey();
+            if (ledger.hasCommitted(idempotencyKey)) continue;
+            boolean paid = ledger.transfer(idempotencyKey, "MINEMAS_REWARD",
+                    Map.of(TomatLedger.MINT, amount),
+                    Map.of(TomatLedger.account(entry.getKey()), amount));
+            if (!paid) {
+                complete = false;
+                ForgeSoloFabric.LOGGER.error("Minemas reward payout failed for player {} in round {}",
+                        entry.getKey(), roundId);
+                continue;
+            }
+            ServerPlayer online = server.getPlayerList().getPlayer(entry.getKey());
+            if (online != null) {
+                online.sendSystemMessage(Component.literal("§6Minemas reward: §f"
+                        + TomatMoney.format(amount) + " §7for this round."));
+            }
+        }
+        return complete;
     }
 
     private int join(ServerPlayer player) {
@@ -529,6 +620,9 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
             p.setProperty("endsAt", Long.toString(endsAt));
             p.setProperty("pausedRemainingMillis", Long.toString(pausedRemainingMillis));
             p.setProperty("starProgress", Integer.toString(starProgress));
+            p.setProperty("roundRewardsEnabled", Boolean.toString(roundRewardsEnabled));
+            p.setProperty("roundRewardRate", Long.toString(roundRewardRate));
+            p.setProperty("roundRewardCap", Long.toString(roundRewardCap));
             parties.saveTo(p);
             for (Station s : stations.values()) {
                 p.setProperty("station." + s.dimension() + "|" + s.x() + "|" + s.y() + "|" + s.z(),
@@ -569,6 +663,9 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
             endsAt = Long.parseLong(p.getProperty("endsAt", "0"));
             pausedRemainingMillis = Long.parseLong(p.getProperty("pausedRemainingMillis", "0"));
             starProgress = Integer.parseInt(p.getProperty("starProgress", "0"));
+            roundRewardsEnabled = Boolean.parseBoolean(p.getProperty("roundRewardsEnabled", "false"));
+            roundRewardRate = Long.parseLong(p.getProperty("roundRewardRate", "0"));
+            roundRewardCap = Long.parseLong(p.getProperty("roundRewardCap", "0"));
             parties.loadFrom(p);
             if (active && !paused && Instant.now().toEpochMilli() >= endsAt) active = false;
             for (String name : p.stringPropertyNames()) {
