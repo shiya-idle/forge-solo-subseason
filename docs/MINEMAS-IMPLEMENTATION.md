@@ -43,3 +43,39 @@ Do not deploy to the production server until the build is green, station coordin
 ## Lifecycle controls
 
 Administrators can pause and resume a live round with `/minemas pause` and `/minemas resume`. Pausing stores the remaining duration; resuming rebuilds the deadline. Both states are persisted across server restarts. Stations and joining are disabled while paused. If the round deadline has already elapsed when pause or resume is requested, the event is finalized instead of entering or remaining in a zero-duration paused state.
+
+## Party progression design (next implementation slice)
+
+Party progression is not implemented yet. The first safe implementation should be limited to event-round membership and shared score, without changing TomatLedger or issuing rewards.
+
+### Membership rules
+- A party has one owner UUID and at most 4 members total (owner included).
+- A player may belong to only one party at a time.
+- The owner invites an online player by UUID-backed server player reference; the target must explicitly accept.
+- Invitations are in-memory and expire after 60 seconds. Restart clears pending invitations.
+- Owners can transfer ownership to an existing member or disband the party. Any member can leave.
+- A player cannot invite themselves, invite a player already in a party, or join while an event round is inactive.
+- Party commands and all membership changes are server-authoritative. Player names are display-only; UUIDs are the identity key.
+
+### Shared scoring rules
+- Each objective continues to update the participant's personal progress exactly as it does now.
+- Every score award is also added once to that participant's current party score at the same server-side award point.
+- A player joining a party mid-round contributes only future score; previous personal score is not retroactively copied.
+- Leaving a party does not remove points already earned by that party. This avoids score manipulation by repeatedly changing membership.
+- Party score is separate from personal score and does not mint currency or items.
+- Leaderboard output should show personal and party standings separately, with stable tie-breaking by UUID.
+
+### Persistence and restart behavior
+- Persist party ID, owner UUID, member UUIDs, and current-round shared score in the same atomic event-state write.
+- On load, reject malformed parties, duplicate memberships, missing owners, and parties over the member cap; never guess ownership from player names.
+- At a new round, reset party scores but retain valid party membership.
+- If a party is disbanded, its current-round score is retained in a round-history record or discarded according to an explicit policy before release; do not silently transfer it to another party.
+
+### Required automated tests before enabling
+- Membership uniqueness, owner/member caps, invite expiry, accept/decline, leave, transfer, and disband.
+- Shared score awarded exactly once for each objective and not retroactively on join.
+- Membership and scores survive restart; malformed persisted records fail closed.
+- Personal progress remains unchanged when party membership changes.
+- Java and Geyser/Floodgate Bedrock players use the same server-side command path.
+
+This specification intentionally does not define event rewards. Reward amounts, funding source, and one-time claim records must be designed against the existing ledger before any payout implementation.
