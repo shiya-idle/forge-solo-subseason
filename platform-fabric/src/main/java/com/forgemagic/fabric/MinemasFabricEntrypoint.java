@@ -404,36 +404,27 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
     private boolean distributeRewards(MinecraftServer server) {
         if (!roundRewardsEnabled) return true;
         MinemasRewardConfig roundConfig = new MinemasRewardConfig(true, roundRewardRate, roundRewardCap);
-        boolean hasEligiblePlayers = players.values().stream()
-                .anyMatch(progress -> roundConfig.amountForScore(progress.score) > 0);
-        if (!hasEligiblePlayers) return true;
+        Map<UUID, Integer> scores = new HashMap<>();
+        players.forEach((uuid, progress) -> scores.put(uuid, progress.score));
+        if (scores.values().stream().noneMatch(score -> roundConfig.amountForScore(score) > 0)) return true;
+
         TomatLedger ledger = TomatEconomyEntrypoint.currentLedger();
         if (ledger == null) {
             ForgeSoloFabric.LOGGER.warn("Minemas rewards are enabled but the Tomat ledger is not ready; payout deferred.");
             return false;
         }
-        boolean complete = true;
-        for (Map.Entry<UUID, PlayerProgress> entry : players.entrySet()) {
-            long amount = roundConfig.amountForScore(entry.getValue().score);
-            if (amount <= 0) continue;
-            String idempotencyKey = "minemas:" + roundId + ":" + entry.getKey();
-            if (ledger.hasCommitted(idempotencyKey)) continue;
-            boolean paid = ledger.transfer(idempotencyKey, "MINEMAS_REWARD",
-                    Map.of(TomatLedger.MINT, amount),
-                    Map.of(TomatLedger.account(entry.getKey()), amount));
-            if (!paid) {
-                complete = false;
-                ForgeSoloFabric.LOGGER.error("Minemas reward payout failed for player {} in round {}",
-                        entry.getKey(), roundId);
-                continue;
-            }
-            ServerPlayer online = server.getPlayerList().getPlayer(entry.getKey());
+        MinemasRewardPayout.Distribution distribution =
+                MinemasRewardPayout.distribute(ledger, roundId, scores, roundConfig);
+        distribution.failed().forEach(uuid -> ForgeSoloFabric.LOGGER.error(
+                "Minemas reward payout failed for player {} in round {}", uuid, roundId));
+        distribution.paid().forEach((uuid, amount) -> {
+            ServerPlayer online = server.getPlayerList().getPlayer(uuid);
             if (online != null) {
                 online.sendSystemMessage(Component.literal("§6Minemas reward: §f"
                         + TomatMoney.format(amount) + " §7for this round."));
             }
-        }
-        return complete;
+        });
+        return distribution.failed().isEmpty();
     }
 
     private int join(ServerPlayer player) {
