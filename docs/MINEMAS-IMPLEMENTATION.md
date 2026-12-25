@@ -73,6 +73,7 @@ UUID-based parties, four-player membership, 60-second invitations, accept/declin
 - Route-matched parcel pickup/delivery and carry limits.
 - Typed recipe validation, ingredient consumption, and inventory persistence.
 - Malformed inventory counters and capacity limits.
+- Reward schedules default disabled, enforce a per-player cap, and persist one payout per UUID/round through TomatLedger idempotency keys.
 
 Reward payout integration now uses the persistent TomatLedger with an idempotency key per round and player. It is disabled by default and creates `config/minemas-rewards.properties` with zero values:
 ```properties
@@ -82,4 +83,4 @@ max-centavos-per-player=0
 ```
 Set an approved rate and per-player cap, set `enabled=true`, then run `/minemas rewards reload` before starting the next round. The round snapshots that schedule; payouts occur when the round ends. If a payout is interrupted, an admin can retry with `/minemas rewards distribute` before starting another round. Values are integer centavos (100 = TMT 1.00). No reward amount is preselected by this implementation.
 
-The current party, objective, and reward-config unit tests pass in CI. Live Java and Bedrock gameplay verification is outstanding.
+The party, objective, reward-config, and durable payout tests are included in CI. Live Java and Bedrock gameplay verification is outstanding.
