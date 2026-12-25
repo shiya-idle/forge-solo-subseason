@@ -36,3 +36,8 @@ This is the first playable server-side slice, not the complete seasonal event re
 - A successful Gradle/CI build is required before this branch is considered ready to merge. Live server verification is still required after installation.
 
 Do not deploy to the production server until the build is green, station coordinates are surveyed, and a backup is available.
+
+
+## Lifecycle controls
+
+Administrators can pause and resume a live round with `/minemas pause` and `/minemas resume`. Pausing stores the remaining duration; resuming rebuilds the deadline. Both states are persisted across server restarts. Stations and joining are disabled while paused.
