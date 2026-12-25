@@ -30,19 +30,20 @@ The default event dimension is `minecraft:overworld`. Set the correct identifier
 |---|---|---|
 | Parcel Dash | `parcel_pickup` | Any label; players can carry up to five virtual parcels |
 | Parcel Dash | `parcel_delivery` | Any label; delivers one carried parcel |
-| Snowglobe Search | `snowglobe` | Unique ID for each hidden snowglobe |
+| Snowglobe Search | `snowglobe_clue` | One of `plaza`, `forest`, `station`, or `palace`; reveals that area's clue once per player |
+| Snowglobe Search | `snowglobe` | Unique ID for each hidden snowglobe; IDs beginning with an area prefix such as `forest_01` require that area's clue first |
 | Gingerbread Workshop | `gingerbread_ingredient` | Any label; adds one virtual ingredient |
 | Gingerbread Workshop | `gingerbread_board` | Any label; consumes three ingredients to complete a build |
 | Reindeer Route Rally | `reindeer_checkpoint` | Integer `1`, `2`, then `3`; checkpoint 1 starts the timer, checkpoints must be completed in order, and the route expires after 10 minutes. Finishing within 60 seconds earns a 20-point bonus; within 120 seconds earns 10 points. Best time is persisted. |
-| Star of Minemas | `star` | Any label; consumes one earned light token per contribution |
+| Star of Minemas | `star` | Consumes one earned light token per contribution; global announcements trigger at 25, 100, and 250 contributions |
 
 Stations are configured against exact block coordinates. Players interact with the configured block itself. The event rejects station interactions outside the configured event dimension. Progress and station definitions are stored atomically in `config/minemas.properties` and keyed by player UUID.
 
 ## Current implementation boundary
 
 This is the first playable server-side slice, not the complete seasonal event release:
-- Implemented: event start/stop/timer, cross-dimension announcements, enrollment, five objective interaction loops, per-UUID score/progress, persistence, duplicate snowglobe protection, named leaderboard display, dimension gating, and a timed three-checkpoint Reindeer Route Rally with persisted best times and speed bonuses.
-- Not implemented yet: reward payout/claim flow, richer clue text and multi-stage delivery routes, event-specific Bedrock UI, and integration tests with live Java and Bedrock clients.
+- Implemented: event lifecycle, cross-dimension announcements, enrollment, UUID progress, persistence, duplicate snowglobe protection, named leaderboard, dimension gating, timed Reindeer Route Rally, route-matched parcel delivery, four clue-gated snowglobe areas, typed gingerbread recipes, and Star contribution milestone announcements.
+- Not implemented yet: configured world structures/station placement, richer multi-stage clue chains, reward payout/claim flow, event-specific Bedrock UI, and integration tests with live Java and Bedrock clients.
 - A successful Gradle/CI build is required before this branch is considered ready to merge. Live server verification is still required after installation.
 
 Do not deploy to the production server until the build is green, station coordinates are surveyed, and a backup is available.
