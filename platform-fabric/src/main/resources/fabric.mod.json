@@ -14,7 +14,8 @@
       "com.forgemagic.fabric.MinemasFabricEntrypoint",
       "com.forgemagic.fabric.ForgeSoloFabric",
       "com.forgemagic.fabric.TomatEconomyEntrypoint",
-      "com.forgemagic.fabric.TestDimensionProtection"
+      "com.forgemagic.fabric.TestDimensionProtection",
+      "com.forgemagic.fabric.ChristmasWorldGenerator"
     ],
     "client": [
       "com.forgemagic.fabric.client.ForgeSoloClient"
