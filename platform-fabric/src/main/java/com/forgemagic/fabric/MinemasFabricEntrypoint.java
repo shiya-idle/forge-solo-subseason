@@ -359,10 +359,16 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                     ? "§b§lMINEMAS §8| §ePaused §8| §f" + Math.max(0, pausedRemainingMillis / 60_000) + " min remaining"
                     : "§b§lMINEMAS §8| §aActive §8| §f" + Math.max(0, (endsAt - Instant.now().toEpochMilli()) / 60_000) + " min remaining")
                 : "§b§lMINEMAS §8| §7Inactive"));
-        if (p != null) player.sendSystemMessage(Component.literal("§7Score: §f" + p.score
-                + " §8| §7Deliveries: §f" + p.deliveries + " §8| §7Snowglobes: §f" + p.snowglobes.size()
-                + " §8| §7Light tokens: §f" + p.tokens));
-        player.sendSystemMessage(Component.literal("§7Use §f/minemas join §7to participate when the event is active."));
+        player.sendSystemMessage(Component.literal("§6Community Star: §f" + starProgress + " §8/ §f250 lights"));
+        if (p != null) {
+            player.sendSystemMessage(Component.literal("§7Score: §f" + p.score
+                    + " §8| §7Deliveries: §f" + p.deliveries + " §8| §7Snowglobes: §f" + p.snowglobes.size()));
+            player.sendSystemMessage(Component.literal("§7Parcels carried: §f" + p.parcels
+                    + " §8| §7Ingredients: §f" + p.ingredients + " §8| §7Light tokens: §f" + p.tokens));
+        } else {
+            player.sendSystemMessage(Component.literal("§7You are not enrolled in this round. Use §f/minemas join§7."));
+        }
+        player.sendSystemMessage(Component.literal("§7" + parties.describe(player.getUUID())));
         return 1;
     }
 
