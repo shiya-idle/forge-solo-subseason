@@ -47,7 +47,7 @@ Stations are configured against exact block coordinates. Players interact with t
 
 This is the first playable server-side slice, not the complete seasonal event release:
 - Implemented: event lifecycle, cross-dimension announcements, enrollment, UUID progress, persistence, duplicate snowglobe protection, named leaderboard, dimension gating, timed Reindeer Route Rally, route-matched parcel delivery, four clue-gated snowglobe areas, typed gingerbread recipes, and Star contribution milestone announcements.
-- Not implemented yet: configured world structures/station placement, richer multi-stage clue chains, reward payout/claim flow, event-specific Bedrock UI, and integration tests with live Java and Bedrock clients.
+- Not implemented yet: configured world structures/station placement, richer multi-stage clue chains, player-facing reward receipt/claim UI, event-specific Bedrock UI, and integration tests with live Java and Bedrock clients.
 - A successful Gradle/CI build is required before this branch is considered ready to merge. Live server verification is still required after installation.
 
 Do not deploy to the production server until the build is green, station coordinates are surveyed, and a backup is available.
