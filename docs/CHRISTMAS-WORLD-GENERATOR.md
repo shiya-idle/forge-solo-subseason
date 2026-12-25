@@ -6,8 +6,9 @@ Status: implemented in the Fabric source branch; **not built, tested in a live w
 
 - Target dimension: `fern:forge_christmas_test` only.
 - Recovered Christmas World spawn anchor: `(140, 22, 103)`.
+- Current district center: `(340, 21, 103)`, exactly 200 blocks east (+X) of spawn. The generator translates every structure and connecting path by +200 X as one unit, leaving the spawn area clear.
 - The generator uses the surface block immediately below the spawn Y as its district floor.
-- The ice palace center at `(230, 21, 3)` is a new placement derived from the approved relative layout, not a recovered historic palace coordinate.
+- The ice palace center is `(430, 21, 3)` after the +200 X translation. This is a new planned location, not a recovered historic palace coordinate.
 - The Main World is not modified. No world-border setting is changed.
 
 ## Admin commands
