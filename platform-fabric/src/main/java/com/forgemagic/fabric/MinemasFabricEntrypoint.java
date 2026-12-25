@@ -50,20 +50,22 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
     private String mainDimension = DEFAULT_DIMENSION;
     private String roundId = UUID.randomUUID().toString();
     private boolean active;
+    private boolean paused;
     private long endsAt;
+    private long pausedRemainingMillis;
     private int starProgress;
 
     @Override
     public void onInitialize() {
         load();
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            if (active && Instant.now().toEpochMilli() >= endsAt) finish(server);
+            if (active && !paused && Instant.now().toEpochMilli() >= endsAt) finish(server);
         });
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
             if (!(player instanceof ServerPlayer serverPlayer) || hand != InteractionHand.MAIN_HAND) {
                 return InteractionResult.PASS;
             }
-            if (!active || !mainDimension.equals(world.dimension().identifier().toString())) {
+            if (!active || paused || !mainDimension.equals(world.dimension().identifier().toString())) {
                 return InteractionResult.PASS;
             }
             Station station = stations.get(key(world.dimension().identifier().toString(), hit.getBlockPos()));
@@ -104,6 +106,14 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                     .requires(source -> source.isPlayer()
                             && ForgeSoloFabric.isAdmin((ServerPlayer) source.getEntity()))
                     .executes(ctx -> stop(ctx.getSource().getServer()));
+            var pauseCommand = Commands.literal("pause")
+                    .requires(source -> source.isPlayer()
+                            && ForgeSoloFabric.isAdmin((ServerPlayer) source.getEntity()))
+                    .executes(ctx -> pause(ctx.getSource().getServer()));
+            var resumeCommand = Commands.literal("resume")
+                    .requires(source -> source.isPlayer()
+                            && ForgeSoloFabric.isAdmin((ServerPlayer) source.getEntity()))
+                    .executes(ctx -> resume(ctx.getSource().getServer()));
             var dimensionCommand = Commands.literal("dimension")
                     .requires(source -> source.isPlayer()
                             && ForgeSoloFabric.isAdmin((ServerPlayer) source.getEntity()))
@@ -127,6 +137,8 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                     .then(Commands.argument("type", StringArgumentType.word()).then(stationId));
             root.then(startCommand);
             root.then(stopCommand);
+            root.then(pauseCommand);
+            root.then(resumeCommand);
             root.then(dimensionCommand);
             root.then(stationCommand);
             dispatcher.register(root);
@@ -213,6 +225,8 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
 
     private int start(MinecraftServer server, int minutes) {
         active = true;
+        paused = false;
+        pausedRemainingMillis = 0;
         roundId = UUID.randomUUID().toString();
         endsAt = Instant.now().toEpochMilli() + minutes * 60_000L;
         players.clear();
@@ -224,20 +238,43 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
 
     private int stop(MinecraftServer server) {
         active = false;
+        paused = false;
+        pausedRemainingMillis = 0;
         save();
         announce(server, "MINEMAS", "This event round has ended. Thank you for participating!");
+        return 1;
+    }
+
+    private int pause(MinecraftServer server) {
+        if (!active || paused) return 0;
+        pausedRemainingMillis = Math.max(0, endsAt - Instant.now().toEpochMilli());
+        paused = true;
+        save();
+        announce(server, "MINEMAS", "The event is paused by an administrator.");
+        return 1;
+    }
+
+    private int resume(MinecraftServer server) {
+        if (!active || !paused || pausedRemainingMillis <= 0) return 0;
+        endsAt = Instant.now().toEpochMilli() + pausedRemainingMillis;
+        pausedRemainingMillis = 0;
+        paused = false;
+        save();
+        announce(server, "MINEMAS", "The event has resumed. Good luck!");
         return 1;
     }
 
     private void finish(MinecraftServer server) {
         if (!active) return;
         active = false;
+        paused = false;
+        pausedRemainingMillis = 0;
         save();
         announce(server, "MINEMAS", "Round complete! Check /minemas leaderboard.");
     }
 
     private int join(ServerPlayer player) {
-        if (!active || Instant.now().toEpochMilli() >= endsAt) {
+        if (!active || paused || Instant.now().toEpochMilli() >= endsAt) {
             player.sendSystemMessage(Component.literal("§cMinemas is not currently accepting participants."));
             return 0;
         }
@@ -255,7 +292,9 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
     private int status(ServerPlayer player) {
         PlayerProgress p = players.get(player.getUUID());
         player.sendSystemMessage(Component.literal(active
-                ? "§b§lMINEMAS §8| §aActive §8| §f" + Math.max(0, (endsAt - Instant.now().toEpochMilli()) / 60_000) + " min remaining"
+                ? (paused
+                    ? "§b§lMINEMAS §8| §ePaused §8| §f" + Math.max(0, pausedRemainingMillis / 60_000) + " min remaining"
+                    : "§b§lMINEMAS §8| §aActive §8| §f" + Math.max(0, (endsAt - Instant.now().toEpochMilli()) / 60_000) + " min remaining")
                 : "§b§lMINEMAS §8| §7Inactive"));
         if (p != null) player.sendSystemMessage(Component.literal("§7Score: §f" + p.score
                 + " §8| §7Deliveries: §f" + p.deliveries + " §8| §7Snowglobes: §f" + p.snowglobes.size()
@@ -328,7 +367,9 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
             p.setProperty("dimension", mainDimension);
             p.setProperty("round", roundId);
             p.setProperty("active", Boolean.toString(active));
+            p.setProperty("paused", Boolean.toString(paused));
             p.setProperty("endsAt", Long.toString(endsAt));
+            p.setProperty("pausedRemainingMillis", Long.toString(pausedRemainingMillis));
             p.setProperty("starProgress", Integer.toString(starProgress));
             for (Station s : stations.values()) {
                 p.setProperty("station." + s.dimension() + "|" + s.x() + "|" + s.y() + "|" + s.z(),
@@ -363,7 +404,9 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
             mainDimension = p.getProperty("dimension", DEFAULT_DIMENSION);
             roundId = p.getProperty("round", roundId);
             active = Boolean.parseBoolean(p.getProperty("active", "false"));
+            paused = Boolean.parseBoolean(p.getProperty("paused", "false"));
             endsAt = Long.parseLong(p.getProperty("endsAt", "0"));
+            pausedRemainingMillis = Long.parseLong(p.getProperty("pausedRemainingMillis", "0"));
             starProgress = Integer.parseInt(p.getProperty("starProgress", "0"));
             if (active && Instant.now().toEpochMilli() >= endsAt) active = false;
             for (String name : p.stringPropertyNames()) {
