@@ -73,8 +73,10 @@ public final class ChristmasWorldGenerator implements ModInitializer {
             long chunkKey = (((long)(place.pos.getX() >> 4)) << 32) ^ ((place.pos.getZ() >> 4) & 0xffffffffL);
             if (loadedChunks.add(chunkKey)) level.getChunkAt(place.pos);
             BlockState current = level.getBlockState(place.pos);
-            if (!(current.isAir() || current.is(Blocks.SNOW) || current.is(Blocks.GRASS_BLOCK)
-                    || current.is(Blocks.DIRT) || current.is(Blocks.SNOW_BLOCK))) count++;
+            boolean surface = place.pos.getY() == GROUND;
+            boolean replaceable = current.isAir() || current.is(Blocks.SNOW)
+                    || (surface && (current.is(Blocks.GRASS_BLOCK) || current.is(Blocks.DIRT)));
+            if (!replaceable) count++;
         }
         return count;
     }
@@ -88,7 +90,10 @@ public final class ChristmasWorldGenerator implements ModInitializer {
                 Place place = current.plan.get(current.index++);
                 long chunkKey = (((long)(place.pos.getX() >> 4)) << 32) ^ ((place.pos.getZ() >> 4) & 0xffffffffL);
                 if (loadedChunks.add(chunkKey)) current.level.getChunkAt(place.pos);
-                ChristmasWorldWritePermit.run(() -> current.level.setBlock(place.pos, place.state, 3));
+                if (current.level.getBlockState(place.pos).equals(place.state)) continue;
+                boolean[] written = {false};
+                ChristmasWorldWritePermit.run(() -> written[0] = current.level.setBlock(place.pos, place.state, 3));
+                if (!written[0]) throw new IllegalStateException("Block write rejected at " + place.pos);
             }
             if (current.index == current.plan.size()) {
                 Path marker = marker(current.level);
