@@ -28,7 +28,7 @@ A virtual crafting activity. Each player gathers typed ingredients and completes
 A timed checkpoint course through a marked route in the main overworld. It is a movement and navigation challenge with optional team relay scoring. Checkpoints validate order and use server-side elapsed time; no client-submitted times are trusted. Distance validation between checkpoints is not implemented yet.
 
 ### 5. Star of Minemas
-A server-wide contribution objective. Players contribute light tokens earned in other activities; each contribution advances the global counter and consumes one personal token. The current prototype announces milestones at 25, 100, and 250 contributions. It does not yet include a staged visual restoration, party token pooling, or rewards.
+A server-wide contribution objective. Players contribute light tokens earned in other activities; each contribution advances the global counter and consumes one personal token. The current prototype announces milestones at 25, 100, and 250 contributions. It does not yet include a staged visual restoration or party token pooling. Optional score-based Tomat payouts use durable idempotency keys but remain disabled until an owner configures the reward rate and cap.
 
 ## Event lifecycle and safety
 
@@ -76,7 +76,7 @@ The Fabric event controller now persists pause state and remaining round duratio
 
 Implemented in the Fabric prototype: round start/stop/countdown, pause/resume persistence, enrollment, UUID-based personal progress, block-coordinate stations for all five activities, dimension gating, cross-dimension announcements, unique snowglobe claims, clue-gated plaza/forest/station/palace snowglobes, route-matched parcel pickup/delivery, typed gingerbread ingredients and validated recipes, ordered three-checkpoint rally with timeout/speed bonuses/best-time persistence, personal leaderboard, global Star contribution counter with 25/100/250 milestones, and UUID-based four-player parties with expiring invitations, shared scoring, persistence, and a party leaderboard.
 
-Still outstanding: live validation of Java and Geyser/Floodgate Bedrock gameplay; a final reward schedule and idempotent payout integration against the existing ledger; complete shared finale/reward presentation; station placement and Christmas structures after inspecting and backing up the selected world save; and dimension-specific 100,000-block border enforcement without changing Main World.
+Still outstanding: live validation of Java and Geyser/Floodgate Bedrock gameplay; an owner-approved reward rate and per-player cap (idempotent TomatLedger payout is implemented but disabled by default); complete shared finale/reward presentation; station placement and Christmas structures after inspecting and backing up the selected world save; and dimension-specific 100,000-block border enforcement without changing Main World.
 
 The current objective stations still use configured block interactions and virtual event counters rather than custom Bedrock screens or physical survival-inventory ingredients. The branch is not release-complete and must not be deployed to production.
 
