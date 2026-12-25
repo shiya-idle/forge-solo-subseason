@@ -80,3 +80,8 @@ Still outstanding: live validation of Java and Geyser/Floodgate Bedrock gameplay
 
 The current objective stations still use configured block interactions and virtual event counters rather than custom Bedrock screens or physical survival-inventory ingredients. The branch is not release-complete and must not be deployed to production.
 
+
+
+## Detailed placement plan
+
+See [CHRISTMAS-WORLD-PLACEMENT-PLAN.md](CHRISTMAS-WORLD-PLACEMENT-PLAN.md) for the spawn-relative district layout, compact free schematic candidates, licence restrictions, import checklist, and outstanding world-save validation gates. The plan is design-only; it does not authorize or perform live-world placement.
