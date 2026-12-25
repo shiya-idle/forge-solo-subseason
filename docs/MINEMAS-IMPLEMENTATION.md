@@ -28,12 +28,12 @@ The default event dimension is `minecraft:overworld`. Set the correct identifier
 
 | Activity | Station type | ID |
 |---|---|---|
-| Parcel Dash | `parcel_pickup` | Any label; players can carry up to five virtual parcels |
-| Parcel Dash | `parcel_delivery` | Any label; delivers one carried parcel |
+| Parcel Dash | `parcel_pickup` | Route ID such as `north`; five parcels maximum across all routes |
+| Parcel Dash | `parcel_delivery` | Must match the pickup route ID; mismatched stalls reject delivery; successful delivery awards 10 points and one light token |
 | Snowglobe Search | `snowglobe_clue` | One of `plaza`, `forest`, `station`, or `palace`; reveals that area's clue once per player |
 | Snowglobe Search | `snowglobe` | Unique ID for each hidden snowglobe; IDs beginning with an area prefix such as `forest_01` require that area's clue first |
-| Gingerbread Workshop | `gingerbread_ingredient` | Any label; adds one virtual ingredient |
-| Gingerbread Workshop | `gingerbread_board` | Any label; consumes three ingredients to complete a build |
+| Gingerbread Workshop | `gingerbread_ingredient` | One of `flour`, `sugar`, `spice`, or `icing` |
+| Gingerbread Workshop | `gingerbread_board` | `house` (2 flour, sugar, spice), `cookie` (flour, sugar, icing), or `star` (sugar, spice, icing); consumes exact ingredients |
 | Reindeer Route Rally | `reindeer_checkpoint` | Integer `1`, `2`, then `3`; checkpoint 1 starts the timer, checkpoints must be completed in order, and the route expires after 10 minutes. Finishing within 60 seconds earns a 20-point bonus; within 120 seconds earns 10 points. Best time is persisted. |
 | Star of Minemas | `star` | Consumes one earned light token per contribution; global announcements trigger at 25, 100, and 250 contributions |
 
@@ -87,4 +87,4 @@ Party progression is not implemented yet. The first safe implementation should b
 - Personal progress remains unchanged when party membership changes.
 - Java and Geyser/Floodgate Bedrock players use the same server-side command path.
 
-The party model has unit coverage for invitation acceptance/expiry, membership uniqueness, four-player cap, ownership transfer, leave/disband, shared scoring persistence, and malformed/duplicate persisted memberships. These tests still require a successful CI run.\n\nThis specification intentionally does not define event rewards. Reward amounts, funding source, and one-time claim records must be designed against the existing ledger before any payout implementation.
+The party and objective models have unit coverage, but a successful CI run and live Java/Bedrock test session are still required.\n\nThis specification intentionally does not define event rewards. Reward amounts, funding source, and one-time claim records must be designed against the existing ledger before any payout implementation.
