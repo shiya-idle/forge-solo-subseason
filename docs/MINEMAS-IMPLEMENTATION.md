@@ -81,6 +81,7 @@ Reward payout integration now uses the persistent TomatLedger with an idempotenc
 enabled=false
 centavos-per-point=0
 max-centavos-per-player=0
+funding-account=system:minemas-treasury
 ```
 Fund the configured treasury using `/minemas rewards fund <centavos>`; this transfers from the admin's own wallet and does not mint Tomats. Then set an approved rate and per-player cap, set `enabled=true`, and run `/minemas rewards reload` before starting the next round. The round snapshots the rate, cap, and treasury; payouts debit that funded treasury when the round ends. If a payout is interrupted, an admin can retry with `/minemas rewards distribute` before starting another round. Values are integer centavos (100 = TMT 1.00). No reward amount is preselected by this implementation.
 
