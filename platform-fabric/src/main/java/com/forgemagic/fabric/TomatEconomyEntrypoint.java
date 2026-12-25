@@ -13,6 +13,8 @@ import java.nio.file.Path;
 public final class TomatEconomyEntrypoint implements ModInitializer {
     private static volatile TomatLedger ledger;
 
+    static TomatLedger currentLedger() { return ledger; }
+
     @Override
     public void onInitialize() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> registerCommands(dispatcher));
