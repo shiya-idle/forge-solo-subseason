@@ -47,6 +47,16 @@ class MinemasRewardConfigTest {
     }
 
     @Test
+    void rewardSourceMustBeASystemTreasury() {
+        Properties properties = new Properties();
+        properties.setProperty("enabled", "true");
+        properties.setProperty("centavos-per-point", "10");
+        properties.setProperty("max-centavos-per-player", "1000");
+        properties.setProperty("funding-account", "player:00000000-0000-0000-0000-000000000000");
+        assertFalse(MinemasRewardConfig.from(properties).enabled());
+    }
+
+    @Test
     void multiplicationOverflowCannotExceedConfiguredCap() {
         Properties properties = new Properties();
         properties.setProperty("enabled", "true");
