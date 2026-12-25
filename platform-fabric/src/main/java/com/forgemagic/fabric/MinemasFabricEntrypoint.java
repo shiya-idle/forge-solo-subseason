@@ -24,6 +24,7 @@ import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
@@ -331,12 +332,20 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
     }
 
     private int partyCreate(ServerPlayer player) {
+        if (!active || paused) {
+            partyReply(player, "Parties can only be created during an active Minemas round.");
+            return 0;
+        }
         partyReply(player, parties.create(player.getUUID(), player.getName().getString()));
         save();
         return 1;
     }
 
     private int partyInvite(ServerPlayer owner, String targetName) {
+        if (!active || paused) {
+            partyReply(owner, "Invitations are only available during an active Minemas round.");
+            return 0;
+        }
         ServerPlayer target = owner.level().getServer().getPlayerList().getPlayerByName(targetName);
         if (target == null) {
             partyReply(owner, "That player must be online to receive an invitation.");
@@ -353,6 +362,10 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
     }
 
     private int partyAccept(ServerPlayer player) {
+        if (!active || paused) {
+            partyReply(player, "You can only join a party during an active Minemas round.");
+            return 0;
+        }
         partyReply(player, parties.accept(player.getUUID(), player.getName().getString(), Instant.now().toEpochMilli()));
         save();
         return 1;
