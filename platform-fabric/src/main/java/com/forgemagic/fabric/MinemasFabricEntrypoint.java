@@ -164,8 +164,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                     .then(Commands.literal("distribute")
                             .requires(source -> source.isPlayer()
                                     && ForgeSoloFabric.isAdmin((ServerPlayer) source.getEntity()))
-                            .executes(ctx -> distributeRewards(ctx.getSource().getServer())
-                                    ? 1 : 0));
+                            .executes(ctx -> distributeRewardsCommand(ctx.getSource().getPlayerOrException())));
             root.then(startCommand);
             root.then(stopCommand);
             root.then(pauseCommand);
@@ -390,8 +389,24 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
         return rewardStatus(player);
     }
 
+    private int distributeRewardsCommand(ServerPlayer admin) {
+        if (active) {
+            admin.sendSystemMessage(Component.literal("§cEnd the active round before distributing its rewards."));
+            return 0;
+        }
+        boolean complete = distributeRewards(admin.level().getServer());
+        admin.sendSystemMessage(Component.literal(complete
+                ? "§aMinemas reward distribution is complete."
+                : "§eSome rewards remain unpaid; check the server log and retry this command."));
+        return complete ? 1 : 0;
+    }
+
     private boolean distributeRewards(MinecraftServer server) {
         if (!roundRewardsEnabled) return true;
+        MinemasRewardConfig roundConfig = new MinemasRewardConfig(true, roundRewardRate, roundRewardCap);
+        boolean hasEligiblePlayers = players.values().stream()
+                .anyMatch(progress -> roundConfig.amountForScore(progress.score) > 0);
+        if (!hasEligiblePlayers) return true;
         TomatLedger ledger = TomatEconomyEntrypoint.currentLedger();
         if (ledger == null) {
             ForgeSoloFabric.LOGGER.warn("Minemas rewards are enabled but the Tomat ledger is not ready; payout deferred.");
@@ -399,13 +414,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
         }
         boolean complete = true;
         for (Map.Entry<UUID, PlayerProgress> entry : players.entrySet()) {
-            long amount;
-            try {
-                amount = Math.min(Math.multiplyExact((long) Math.max(0, entry.getValue().score), roundRewardRate),
-                        roundRewardCap);
-            } catch (ArithmeticException overflow) {
-                amount = roundRewardCap;
-            }
+            long amount = roundConfig.amountForScore(entry.getValue().score);
             if (amount <= 0) continue;
             String idempotencyKey = "minemas:" + roundId + ":" + entry.getKey();
             if (ledger.hasCommitted(idempotencyKey)) continue;
