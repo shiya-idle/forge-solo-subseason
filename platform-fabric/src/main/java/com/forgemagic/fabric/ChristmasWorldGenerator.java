@@ -68,7 +68,8 @@ public final class ChristmasWorldGenerator implements ModInitializer {
     private static int conflicts(ServerLevel level, List<Place> plan) {
         int count = 0;
         for (Place place : plan) {
-            if (!level.hasChunkAt(place.pos)) { count++; continue; }
+            // Load each target chunk during preflight so distant districts are checked too.
+            level.getChunkAt(place.pos);
             BlockState current = level.getBlockState(place.pos);
             if (!(current.isAir() || current.is(Blocks.SNOW) || current.is(Blocks.GRASS_BLOCK)
                     || current.is(Blocks.DIRT) || current.is(Blocks.SNOW_BLOCK))) count++;
@@ -82,6 +83,7 @@ public final class ChristmasWorldGenerator implements ModInitializer {
             int stop = Math.min(current.index + BATCH, current.plan.size());
             while (current.index < stop) {
                 Place place = current.plan.get(current.index++);
+                current.level.getChunkAt(place.pos);
                 ChristmasWorldWritePermit.run(() -> current.level.setBlock(place.pos, place.state, 3));
             }
             if (current.index == current.plan.size()) {
@@ -152,6 +154,8 @@ public final class ChristmasWorldGenerator implements ModInitializer {
         for(int x=0;x<w;x++)for(int z=0;z<d;z++){
             put(o,u,x0+x,GROUND,z0+z,Blocks.SPRUCE_PLANKS);
             if(x==0||z==0||x==w-1||z==d-1)for(int y=1;y<=h;y++){
+                boolean doorway = z == 0 && x == w / 2 && y <= 2;
+                if (doorway) continue;
                 boolean corner=(x==0||x==w-1)&&(z==0||z==d-1);
                 put(o,u,x0+x,GROUND+y,z0+z,corner?Blocks.SPRUCE_LOG:wall);
             }
@@ -161,8 +165,6 @@ public final class ChristmasWorldGenerator implements ModInitializer {
             for(int x=inset;x<w-inset;x++){put(o,u,x0+x,GROUND+h+1+layer,z0+inset,roof);put(o,u,x0+x,GROUND+h+1+layer,z0+d-1-inset,roof);}
             for(int z=inset;z<d-inset;z++){put(o,u,x0+inset,GROUND+h+1+layer,z0+z,roof);put(o,u,x0+w-1-inset,GROUND+h+1+layer,z0+z,roof);}
         }
-        // Leave a two-block doorway at the front; these air placements are deliberate.
-        put(o,u,cx,GROUND+1,z0,Blocks.AIR);put(o,u,cx,GROUND+2,z0,Blocks.AIR);
         put(o,u,cx-w/2+2,GROUND+1,cz,Blocks.LANTERN);put(o,u,cx+w/2-2,GROUND+1,cz,Blocks.LANTERN);
     }
     private static void pond(List<Place> o,Set<Long>u,int x,int y,int z,int r){
