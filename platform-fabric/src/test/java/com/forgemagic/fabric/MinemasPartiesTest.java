@@ -103,7 +103,7 @@ class MinemasPartiesTest {
         MinemasParties parties = new MinemasParties();
         parties.loadFrom(stored);
         assertTrue(parties.describe(owner).contains("Party score: 4"));
-        assertTrue(parties.describe(shared).contains("not in a party"));
+        assertTrue(parties.describe(shared).contains("Party score: 4"));
         assertEquals(1, parties.leaderboard().size());
     }
 
