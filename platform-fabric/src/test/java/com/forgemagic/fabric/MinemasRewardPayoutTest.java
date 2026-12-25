@@ -16,7 +16,7 @@ class MinemasRewardPayoutTest {
     Path temporaryDirectory;
 
     @Test
-    void rewardPayoutIsDurableAndIdempotentPerRoundAndPlayer() {
+    void rewardPayoutIsDurableAndIdempotentPerRoundAndPlayer() throws IOException {
         UUID player = UUID.randomUUID();
         Properties properties = new Properties();
         properties.setProperty("enabled", "true");
@@ -46,7 +46,7 @@ class MinemasRewardPayoutTest {
     }
 
     @Test
-    void disabledRewardsDoNotWriteToTheLedger() {
+    void disabledRewardsDoNotWriteToTheLedger() throws IOException {
         UUID player = UUID.randomUUID();
         TomatLedger ledger = fundedLedger(temporaryDirectory.resolve("disabled.properties"), 1000);
         MinemasRewardPayout.Distribution result = MinemasRewardPayout.distribute(
@@ -56,7 +56,7 @@ class MinemasRewardPayoutTest {
         assertEquals(0, ledger.balance(player));
     }
     @Test
-    void underfundedTreasuryCannotCreateTomats() {
+    void underfundedTreasuryCannotCreateTomats() throws IOException {
         UUID player = UUID.randomUUID();
         Properties properties = new Properties();
         properties.setProperty("enabled", "true");
