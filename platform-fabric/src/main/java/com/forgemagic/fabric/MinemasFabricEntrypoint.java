@@ -408,7 +408,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
             endsAt = Long.parseLong(p.getProperty("endsAt", "0"));
             pausedRemainingMillis = Long.parseLong(p.getProperty("pausedRemainingMillis", "0"));
             starProgress = Integer.parseInt(p.getProperty("starProgress", "0"));
-            if (active && Instant.now().toEpochMilli() >= endsAt) active = false;
+            if (active && !paused && Instant.now().toEpochMilli() >= endsAt) active = false;
             for (String name : p.stringPropertyNames()) {
                 if (name.startsWith("station.")) {
                     String[] coords = name.substring("station.".length()).split("\\|");
