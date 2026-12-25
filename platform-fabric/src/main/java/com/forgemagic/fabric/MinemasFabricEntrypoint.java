@@ -178,7 +178,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                     p.nextCheckpoint = 1;
                     p.rallyStartedAt = 0;
                     tell(player, "Reindeer route expired", "Restart at checkpoint 1. Routes have a 10-minute limit.");
-                    return false;
+                    return true;
                 }
                 p.nextCheckpoint++;
                 p.score += 5;
