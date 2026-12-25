@@ -8,6 +8,8 @@ The Fabric server module now registers `MinemasFabricEntrypoint`. The event is s
 - `/minemas join` — enroll for the current round. Enrollment is required before station interactions count.
 - `/minemas leaderboard` — show the top ten scores with saved player names (online names take precedence).
 - `/minemas start [minutes]` — start a fresh round (default 30 minutes; Fern admin/operator only).
+- `/minemas pause` — freeze the timer and disable participation (Fern admin/operator only).
+- `/minemas resume` — continue with the saved remaining duration (Fern admin/operator only).
 - `/minemas stop` — end the round (Fern admin/operator only).
 - `/minemas dimension <namespace:id>` — configure the primary event dimension (Fern admin/operator only).
 - `/minemas station <type> <id> <x> <y> <z>` — register the block at those coordinates in the current dimension (Fern admin/operator only).
