@@ -332,8 +332,9 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
     }
 
     private int partyCreate(ServerPlayer player) {
-        if (!active || paused) {
-            partyReply(player, "Parties can only be created during an active Minemas round.");
+        if (!active || paused || !mainDimension.equals(player.level().dimension().identifier().toString())
+                || !players.containsKey(player.getUUID())) {
+            partyReply(player, "Join Minemas in the Main World before creating a party.");
             return 0;
         }
         partyReply(player, parties.create(player.getUUID(), player.getName().getString()));
@@ -347,8 +348,9 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
             return 0;
         }
         ServerPlayer target = owner.level().getServer().getPlayerList().getPlayerByName(targetName);
-        if (target == null) {
-            partyReply(owner, "That player must be online to receive an invitation.");
+        if (target == null || !mainDimension.equals(target.level().dimension().identifier().toString())
+                || !players.containsKey(target.getUUID())) {
+            partyReply(owner, "That player must be online, in the Main World, and enrolled in Minemas.");
             return 0;
         }
         String result = parties.invite(owner.getUUID(), target.getUUID(),
@@ -362,8 +364,9 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
     }
 
     private int partyAccept(ServerPlayer player) {
-        if (!active || paused) {
-            partyReply(player, "You can only join a party during an active Minemas round.");
+        if (!active || paused || !mainDimension.equals(player.level().dimension().identifier().toString())
+                || !players.containsKey(player.getUUID())) {
+            partyReply(player, "Join Minemas in the Main World before accepting a party invitation.");
             return 0;
         }
         partyReply(player, parties.accept(player.getUUID(), player.getName().getString(), Instant.now().toEpochMilli()));
