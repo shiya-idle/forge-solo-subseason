@@ -1,0 +1,54 @@
+package com.forgemagic.fabric;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.Properties;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class MinemasRewardConfigTest {
+    @Test
+    void rewardsAreDisabledAndZeroFundedByDefault() {
+        MinemasRewardConfig config = MinemasRewardConfig.from(new Properties());
+        assertFalse(config.enabled());
+        assertEquals(0, config.amountForScore(100));
+    }
+
+    @Test
+    void scoreRewardsAreCappedPerPlayer() {
+        Properties properties = new Properties();
+        properties.setProperty("enabled", "true");
+        properties.setProperty("centavos-per-point", "25");
+        properties.setProperty("max-centavos-per-player", "1000");
+
+        MinemasRewardConfig config = MinemasRewardConfig.from(properties);
+        assertTrue(config.enabled());
+        assertEquals(250, config.amountForScore(10));
+        assertEquals(1000, config.amountForScore(100));
+    }
+
+    @Test
+    void disabledAndInvalidSchedulesNeverPay() {
+        Properties disabled = new Properties();
+        disabled.setProperty("enabled", "false");
+        disabled.setProperty("centavos-per-point", "50");
+        disabled.setProperty("max-centavos-per-player", "5000");
+        assertEquals(0, MinemasRewardConfig.from(disabled).amountForScore(100));
+
+        Properties invalid = new Properties();
+        invalid.setProperty("enabled", "true");
+        invalid.setProperty("centavos-per-point", "-1");
+        invalid.setProperty("max-centavos-per-player", "5000");
+        assertFalse(MinemasRewardConfig.from(invalid).enabled());
+    }
+
+    @Test
+    void multiplicationOverflowCannotExceedConfiguredCap() {
+        Properties properties = new Properties();
+        properties.setProperty("enabled", "true");
+        properties.setProperty("centavos-per-point", Long.toString(TomatLedger.MAX_BALANCE));
+        properties.setProperty("max-centavos-per-player", "5000");
+        MinemasRewardConfig config = MinemasRewardConfig.from(properties);
+        assertEquals(5000, config.amountForScore(Integer.MAX_VALUE));
+    }
+}
