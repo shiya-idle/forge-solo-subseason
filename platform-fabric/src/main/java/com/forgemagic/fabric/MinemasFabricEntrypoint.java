@@ -47,6 +47,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
 
     private final Map<String, Station> stations = new HashMap<>();
     private final Map<UUID, PlayerProgress> players = new HashMap<>();
+    private final MinemasParties parties = new MinemasParties();
     private String mainDimension = DEFAULT_DIMENSION;
     private String roundId = UUID.randomUUID().toString();
     private boolean active;
@@ -93,7 +94,21 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                     .then(Commands.literal("status")
                             .executes(ctx -> status(ctx.getSource().getPlayerOrException())))
                     .then(Commands.literal("leaderboard")
-                            .executes(ctx -> leaderboard(ctx.getSource().getPlayerOrException())));
+                            .executes(ctx -> leaderboard(ctx.getSource().getPlayerOrException())))
+                    .then(Commands.literal("party")
+                            .then(Commands.literal("create").executes(ctx -> partyCreate(ctx.getSource().getPlayerOrException())))
+                            .then(Commands.literal("invite").then(Commands.argument("player", StringArgumentType.word())
+                                    .executes(ctx -> partyInvite(ctx.getSource().getPlayerOrException(),
+                                            StringArgumentType.getString(ctx, "player")))))
+                            .then(Commands.literal("accept").executes(ctx -> partyAccept(ctx.getSource().getPlayerOrException())))
+                            .then(Commands.literal("decline").executes(ctx -> partyDecline(ctx.getSource().getPlayerOrException())))
+                            .then(Commands.literal("leave").executes(ctx -> partyLeave(ctx.getSource().getPlayerOrException())))
+                            .then(Commands.literal("transfer").then(Commands.argument("player", StringArgumentType.word())
+                                    .executes(ctx -> partyTransfer(ctx.getSource().getPlayerOrException(),
+                                            StringArgumentType.getString(ctx, "player")))))
+                            .then(Commands.literal("disband").executes(ctx -> partyDisband(ctx.getSource().getPlayerOrException())))
+                            .then(Commands.literal("info").executes(ctx -> partyInfo(ctx.getSource().getPlayerOrException())))
+                            .then(Commands.literal("leaderboard").executes(ctx -> partyLeaderboard(ctx.getSource().getPlayerOrException()))));
 
             var startCommand = Commands.literal("start")
                     .requires(source -> source.isPlayer()
@@ -148,6 +163,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
     private boolean handle(ServerPlayer player, Station station) {
         PlayerProgress p = players.computeIfAbsent(player.getUUID(), ignored -> new PlayerProgress());
         p.playerName = player.getName().getString();
+        int previousScore = p.score;
         switch (station.type()) {
             case "parcel_pickup" -> {
                 p.parcels = Math.min(5, p.parcels + 1);
@@ -220,6 +236,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
             }
             default -> { return false; }
         }
+        parties.addScore(player.getUUID(), p.score - previousScore);
         return true;
     }
 
@@ -230,6 +247,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
         roundId = UUID.randomUUID().toString();
         endsAt = Instant.now().toEpochMilli() + minutes * 60_000L;
         players.clear();
+        parties.resetScores();
         starProgress = 0;
         save();
         announce(server, "MINEMAS", "The five festive challenges are now open!");
@@ -312,6 +330,80 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
         return 1;
     }
 
+    private int partyCreate(ServerPlayer player) {
+        partyReply(player, parties.create(player.getUUID(), player.getName().getString()));
+        save();
+        return 1;
+    }
+
+    private int partyInvite(ServerPlayer owner, String targetName) {
+        ServerPlayer target = owner.level().getServer().getPlayerList().getPlayerByName(targetName);
+        if (target == null) {
+            partyReply(owner, "That player must be online to receive an invitation.");
+            return 0;
+        }
+        String result = parties.invite(owner.getUUID(), target.getUUID(),
+                target.getName().getString(), Instant.now().toEpochMilli());
+        partyReply(owner, result);
+        if (result.startsWith("Invitation sent")) {
+            target.sendSystemMessage(Component.literal("§bYou received a Minemas party invitation. Use /minemas party accept or /minemas party decline."));
+        }
+        save();
+        return result.startsWith("Invitation sent") ? 1 : 0;
+    }
+
+    private int partyAccept(ServerPlayer player) {
+        partyReply(player, parties.accept(player.getUUID(), player.getName().getString(), Instant.now().toEpochMilli()));
+        save();
+        return 1;
+    }
+
+    private int partyDecline(ServerPlayer player) {
+        partyReply(player, parties.decline(player.getUUID()));
+        return 1;
+    }
+
+    private int partyLeave(ServerPlayer player) {
+        partyReply(player, parties.leave(player.getUUID()));
+        save();
+        return 1;
+    }
+
+    private int partyTransfer(ServerPlayer owner, String targetName) {
+        ServerPlayer target = owner.level().getServer().getPlayerList().getPlayerByName(targetName);
+        if (target == null) {
+            partyReply(owner, "That player must be online.");
+            return 0;
+        }
+        String result = parties.transfer(owner.getUUID(), target.getUUID());
+        partyReply(owner, result);
+        save();
+        return result.startsWith("Party ownership") ? 1 : 0;
+    }
+
+    private int partyDisband(ServerPlayer owner) {
+        partyReply(owner, parties.disband(owner.getUUID()));
+        save();
+        return 1;
+    }
+
+    private int partyInfo(ServerPlayer player) {
+        partyReply(player, parties.describe(player.getUUID()));
+        return 1;
+    }
+
+    private int partyLeaderboard(ServerPlayer viewer) {
+        List<String> lines = parties.leaderboard();
+        viewer.sendSystemMessage(Component.literal("§b§lMINEMAS PARTY LEADERBOARD"));
+        if (lines.isEmpty()) viewer.sendSystemMessage(Component.literal("§7No parties have scored yet."));
+        for (String line : lines) viewer.sendSystemMessage(Component.literal("§e" + line));
+        return 1;
+    }
+
+    private void partyReply(ServerPlayer player, String message) {
+        player.sendSystemMessage(Component.literal("§b[Minemas Party] §f" + message));
+    }
+
     private int leaderboard(ServerPlayer viewer) {
         players.entrySet().stream()
                 .sorted((a, b) -> Integer.compare(b.getValue().score, a.getValue().score))
@@ -380,6 +472,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
             p.setProperty("endsAt", Long.toString(endsAt));
             p.setProperty("pausedRemainingMillis", Long.toString(pausedRemainingMillis));
             p.setProperty("starProgress", Integer.toString(starProgress));
+            parties.saveTo(p);
             for (Station s : stations.values()) {
                 p.setProperty("station." + s.dimension() + "|" + s.x() + "|" + s.y() + "|" + s.z(),
                         s.type() + "," + s.id());
@@ -417,6 +510,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
             endsAt = Long.parseLong(p.getProperty("endsAt", "0"));
             pausedRemainingMillis = Long.parseLong(p.getProperty("pausedRemainingMillis", "0"));
             starProgress = Integer.parseInt(p.getProperty("starProgress", "0"));
+            parties.loadFrom(p);
             if (active && !paused && Instant.now().toEpochMilli() >= endsAt) active = false;
             for (String name : p.stringPropertyNames()) {
                 if (name.startsWith("station.")) {
