@@ -21,7 +21,7 @@ import java.util.*;
 
 public final class ChristmasWorldGenerator implements ModInitializer {
     public static final String DIMENSION = "fern:forge_christmas_test";
-    private static final int SX = 140, SY = 22, SZ = 103, GROUND = SY - 1, BATCH = 160;
+    private static final int SX = 140, SY = 22, SZ = 103, BUILD_OFFSET_X = 200, BUILD_OFFSET_Z = 0, GROUND = SY - 1, BATCH = 160;
     private static Path marker(ServerLevel level) { return level.getServer().getWorldPath(LevelResource.ROOT).resolve("data/forge-christmas-world-generated.properties"); }
     private static BuildJob job;
 
@@ -45,7 +45,7 @@ public final class ChristmasWorldGenerator implements ModInitializer {
         List<Place> plan = plan();
         int conflicts = conflicts((ServerLevel)p.level(), plan);
         p.sendSystemMessage(Component.literal("§6MINEMAS WORLD PREVIEW"));
-        p.sendSystemMessage(Component.literal("§7Anchor: §f140, 22, 103 §7| blocks: §f" + plan.size()));
+        p.sendSystemMessage(Component.literal("§7Spawn: §f140, 22, 103 §7| build center: §f" + (SX + BUILD_OFFSET_X) + ", " + SY + ", " + (SZ + BUILD_OFFSET_Z) + " §7| blocks: §f" + plan.size()));
         p.sendSystemMessage(Component.literal("§7Occupied/unloaded positions: §f" + conflicts));
         return tell(p, conflicts == 0 ? "§aClear. Run /minemas-world generate confirm." :
             "§cBlocked. Existing structures or unloaded chunks overlap; no changes made.");
@@ -98,7 +98,7 @@ public final class ChristmasWorldGenerator implements ModInitializer {
             if (current.index == current.plan.size()) {
                 Path marker = marker(current.level);
                 Files.createDirectories(marker.getParent());
-                Files.writeString(marker, "dimension=" + DIMENSION + "\nanchor=" + SX + "," + SY + "," + SZ
+                Files.writeString(marker, "dimension=" + DIMENSION + "\nanchor=" + (SX + BUILD_OFFSET_X) + "," + SY + "," + (SZ + BUILD_OFFSET_Z)
                         + "\nblocks=" + current.plan.size() + "\n");
                 ServerPlayer owner = server.getPlayerList().getPlayer(current.owner);
                 if (owner != null) tell(owner, "§aMINEMAS CHRISTMAS WORLD COMPLETE — " + current.plan.size() + " blocks.");
@@ -131,6 +131,12 @@ public final class ChristmasWorldGenerator implements ModInitializer {
         forest(out, used, 65, GROUND, 38);
         hut(out, used, 140, 228, 39, 19, 6, Blocks.SPRUCE_PLANKS, Blocks.SNOW_BLOCK);
         palace(out, used, 230, GROUND, 3);
+        // Translate the complete district east of spawn as one unit. This keeps
+        // every path and structure together while leaving the spawn area clear.
+        for (int i = 0; i < out.size(); i++) {
+            Place place = out.get(i);
+            out.set(i, new Place(place.pos.offset(BUILD_OFFSET_X, 0, BUILD_OFFSET_Z), place.state));
+        }
         return out;
     }
     private static void put(List<Place> out, Set<Long> used, int x, int y, int z, Block b) {
