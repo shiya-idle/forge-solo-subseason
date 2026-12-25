@@ -52,7 +52,7 @@ public final class ChristmasWorldGenerator implements ModInitializer {
     }
     private static int confirm(ServerPlayer p) {
         if (!rightDimension(p)) return tell(p, "§cRun this inside " + DIMENSION + ".");
-        if (job != null || Files.exists(MARKER)) return tell(p, "§cBuild running or generation marker already exists.");
+        if (job != null || Files.exists(marker((ServerLevel)p.level()))) return tell(p, "§cBuild running or generation marker already exists.");
         ServerLevel level = (ServerLevel)p.level();
         List<Place> plan = plan();
         int conflicts = conflicts(level, plan);
@@ -61,7 +61,7 @@ public final class ChristmasWorldGenerator implements ModInitializer {
         return tell(p, "§aQueued " + plan.size() + " blocks. Placement is throttled across server ticks.");
     }
     private static int status(ServerPlayer p) {
-        if (job == null) return tell(p, Files.exists(MARKER) ? "§aChristmas World generation complete." : "§7No generation running.");
+        if (job == null) return tell(p, Files.exists(marker((ServerLevel)p.level())) ? "§aChristmas World generation complete." : "§7No generation running.");
         return tell(p, "§eProgress: " + job.index + "/" + job.plan.size() + " blocks.");
     }
     private static int tell(ServerPlayer p, String message) { p.sendSystemMessage(Component.literal(message)); return 1; }
