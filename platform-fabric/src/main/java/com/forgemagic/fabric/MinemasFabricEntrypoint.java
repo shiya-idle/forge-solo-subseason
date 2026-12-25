@@ -436,6 +436,10 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
 
     private boolean distributeRewards(MinecraftServer server) {
         if (!roundRewardsEnabled) return true;
+        if (roundRewardFundingAccount == null || !roundRewardFundingAccount.matches("system:[a-z0-9_-]{1,64}")) {
+            ForgeSoloFabric.LOGGER.error("Minemas reward treasury is invalid; payout deferred for safety.");
+            return false;
+        }
         MinemasRewardConfig roundConfig = new MinemasRewardConfig(true, roundRewardRate, roundRewardCap, roundRewardFundingAccount);
         Map<UUID, Integer> scores = new HashMap<>();
         players.forEach((uuid, progress) -> scores.put(uuid, progress.score));
