@@ -33,6 +33,25 @@ class MinemasPartiesTest {
     }
 
     @Test
+    void joiningDoesNotImportEarlierPartyScoreAndNewRoundResetsOnlyScore() {
+        MinemasParties parties = new MinemasParties();
+        UUID owner = UUID.randomUUID();
+        UUID lateMember = UUID.randomUUID();
+
+        parties.create(owner, "Owner");
+        parties.addScore(owner, 12);
+        parties.invite(owner, lateMember, "LateMember", 100);
+        parties.accept(lateMember, "LateMember", 101);
+        assertTrue(parties.describe(lateMember).contains("Party score: 12"));
+
+        parties.addScore(lateMember, 4);
+        assertTrue(parties.describe(owner).contains("Party score: 16"));
+        parties.resetScores();
+        assertTrue(parties.describe(owner).contains("Party score: 0"));
+        assertTrue(parties.describe(lateMember).contains("Members: 2/4"));
+    }
+
+    @Test
     void invitationExpiresAndMembershipIsUnique() {
         MinemasParties parties = new MinemasParties();
         UUID owner = UUID.randomUUID();
