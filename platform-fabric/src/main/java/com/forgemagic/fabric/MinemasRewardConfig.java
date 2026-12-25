@@ -40,7 +40,8 @@ record MinemasRewardConfig(boolean enabled, long centavosPerPoint, long maxCenta
             if (rate < 0 || cap < 0 || rate > TomatLedger.MAX_BALANCE || cap > TomatLedger.MAX_BALANCE) {
                 return disabled();
             }
-            return new MinemasRewardConfig(enabled && rate > 0 && cap > 0 && !fundingAccount.isBlank(), rate, cap, fundingAccount);
+            if (!fundingAccount.matches("system:[a-z0-9_-]{1,64}")) return disabled();
+            return new MinemasRewardConfig(enabled && rate > 0 && cap > 0, rate, cap, fundingAccount);
         } catch (RuntimeException invalid) {
             return disabled();
         }
