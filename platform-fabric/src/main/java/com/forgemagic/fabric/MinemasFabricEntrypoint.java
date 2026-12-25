@@ -60,6 +60,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
     private boolean roundRewardsEnabled;
     private long roundRewardRate;
     private long roundRewardCap;
+    private String roundRewardFundingAccount = "system:minemas-treasury";
 
     @Override
     public void onInitialize() {
@@ -164,7 +165,13 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                     .then(Commands.literal("distribute")
                             .requires(source -> source.isPlayer()
                                     && ForgeSoloFabric.isAdmin((ServerPlayer) source.getEntity()))
-                            .executes(ctx -> distributeRewardsCommand(ctx.getSource().getPlayerOrException())));
+                            .executes(ctx -> distributeRewardsCommand(ctx.getSource().getPlayerOrException())))
+                    .then(Commands.literal("fund")
+                            .requires(source -> source.isPlayer()
+                                    && ForgeSoloFabric.isAdmin((ServerPlayer) source.getEntity()))
+                            .then(Commands.argument("centavos", IntegerArgumentType.integer(1, 2_000_000_000))
+                                    .executes(ctx -> fundRewards(ctx.getSource().getPlayerOrException(),
+                                            IntegerArgumentType.getInteger(ctx, "centavos")))));
             root.then(startCommand);
             root.then(stopCommand);
             root.then(pauseCommand);
@@ -300,6 +307,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
         roundRewardsEnabled = rewardConfig.enabled();
         roundRewardRate = rewardConfig.centavosPerPoint();
         roundRewardCap = rewardConfig.maxCentavosPerPlayer();
+        roundRewardFundingAccount = rewardConfig.fundingAccount();
         active = true;
         paused = false;
         pausedRemainingMillis = 0;
@@ -379,6 +387,9 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                 + (rewardConfig.enabled() ? "enabled" : "disabled")
                 + " §8| §7Rate: §f" + rewardConfig.centavosPerPoint()
                 + " §8| §7Cap: §f" + rewardConfig.maxCentavosPerPlayer()));
+        TomatLedger ledger = TomatEconomyEntrypoint.currentLedger();
+        if (ledger != null) player.sendSystemMessage(Component.literal("§7Treasury "
+                + rewardConfig.fundingAccount() + ": §f" + TomatMoney.format(ledger.balance(rewardConfig.fundingAccount()))));
         player.sendSystemMessage(Component.literal("§7Admins: edit config/minemas-rewards.properties, then run /minemas rewards reload."));
         return 1;
     }
@@ -401,9 +412,29 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
         return complete ? 1 : 0;
     }
 
+    private int fundRewards(ServerPlayer admin, int centavos) {
+        TomatLedger ledger = TomatEconomyEntrypoint.currentLedger();
+        String treasury = rewardConfig.fundingAccount();
+        if (ledger == null || treasury == null || treasury.isBlank()) {
+            admin.sendSystemMessage(Component.literal("§cTomat ledger or reward treasury is unavailable."));
+            return 0;
+        }
+        String key = "minemas:treasury-fund:" + UUID.randomUUID();
+        boolean funded = ledger.transfer(key, "MINEMAS_TREASURY_FUNDING",
+                Map.of(TomatLedger.account(admin.getUUID()), (long) centavos),
+                Map.of(treasury, (long) centavos));
+        if (!funded) {
+            admin.sendSystemMessage(Component.literal("§cTreasury funding failed. Check your Tomat balance."));
+            return 0;
+        }
+        admin.sendSystemMessage(Component.literal("§aTransferred " + TomatMoney.format(centavos)
+                + " from your wallet to the Minemas reward treasury."));
+        return 1;
+    }
+
     private boolean distributeRewards(MinecraftServer server) {
         if (!roundRewardsEnabled) return true;
-        MinemasRewardConfig roundConfig = new MinemasRewardConfig(true, roundRewardRate, roundRewardCap);
+        MinemasRewardConfig roundConfig = new MinemasRewardConfig(true, roundRewardRate, roundRewardCap, roundRewardFundingAccount);
         Map<UUID, Integer> scores = new HashMap<>();
         players.forEach((uuid, progress) -> scores.put(uuid, progress.score));
         if (scores.values().stream().noneMatch(score -> roundConfig.amountForScore(score) > 0)) return true;
@@ -623,6 +654,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
             p.setProperty("roundRewardsEnabled", Boolean.toString(roundRewardsEnabled));
             p.setProperty("roundRewardRate", Long.toString(roundRewardRate));
             p.setProperty("roundRewardCap", Long.toString(roundRewardCap));
+            p.setProperty("roundRewardFundingAccount", roundRewardFundingAccount);
             parties.saveTo(p);
             for (Station s : stations.values()) {
                 p.setProperty("station." + s.dimension() + "|" + s.x() + "|" + s.y() + "|" + s.z(),
@@ -666,6 +698,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
             roundRewardsEnabled = Boolean.parseBoolean(p.getProperty("roundRewardsEnabled", "false"));
             roundRewardRate = Long.parseLong(p.getProperty("roundRewardRate", "0"));
             roundRewardCap = Long.parseLong(p.getProperty("roundRewardCap", "0"));
+            roundRewardFundingAccount = p.getProperty("roundRewardFundingAccount", "system:minemas-treasury");
             parties.loadFrom(p);
             if (active && !paused && Instant.now().toEpochMilli() >= endsAt) active = false;
             for (String name : p.stringPropertyNames()) {
