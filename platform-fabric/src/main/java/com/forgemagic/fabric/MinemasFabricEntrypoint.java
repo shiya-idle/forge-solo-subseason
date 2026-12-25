@@ -581,6 +581,10 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                     }
                 }
             }
+            for (PlayerProgress state : players.values()) {
+                state.parcels = state.activities.totalParcels();
+                state.ingredients = state.activities.totalIngredients();
+            }
         } catch (Exception error) {
             ForgeSoloFabric.LOGGER.error("Could not load Minemas state; event is disabled for safety.", error);
             active = false;
