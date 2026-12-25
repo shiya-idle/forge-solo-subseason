@@ -4,13 +4,15 @@ Status: a code-based automatic generator is now implemented on the branch; no wo
 
 ## Placement rules
 - Target dimension: fern:forge_christmas_test; verify the live registry key before placement.
-- Anchor: recovered Christmas World spawn `(140, 22, 103)`. Coordinates below are offsets, not absolute coordinates.
+- Spawn: `(140, 22, 103)`. The complete generated district is translated 200 blocks east (+X), so its central plaza/tree is centered at `(340, 21, 103)`. All generated structures and paths share this translation; spawn remains clear.
 - Preserve terrain and existing builds. Survey every footprint and full height; move a build rather than clear an occupied area.
 - Keep at least 7 blocks between standalone buildings and a 5-block clear path around activity stations.
 - Do not change the Main World border. Christmas World target: 100,000-block diameter (±50,000 X/Z from its verified center).
 - Test imports on a disposable world copy and back up the save before any live change. Do not pregenerate the whole border.
 
 ## Spawn-relative district layout
+
+The layout below documents the original district geometry before its uniform +200 X translation. The current generator applies that offset to every generated block.
 North is negative Z. Coordinates are proposed footprint centers.
 
 | Feature | Relative center (X, Z) | Reserved footprint |
