@@ -8,7 +8,7 @@ import java.util.Properties;
 /** Optional score-based Minemas payout. Disabled and zero-funded until explicitly configured. */
 record MinemasRewardConfig(boolean enabled, long centavosPerPoint, long maxCentavosPerPlayer, String fundingAccount) {
     static MinemasRewardConfig disabled() {
-        return new MinemasRewardConfig(false, 0, 0, "");
+        return new MinemasRewardConfig(false, 0, 0, "system:minemas-treasury");
     }
 
     static MinemasRewardConfig load(Path path) throws IOException {
