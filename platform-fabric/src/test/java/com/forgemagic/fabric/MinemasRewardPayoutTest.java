@@ -55,4 +55,14 @@ class MinemasRewardPayoutTest {
         assertTrue(result.failed().isEmpty());
         assertEquals(0, ledger.balance(player));
     }
+    private TomatLedger fundedLedger(Path file, long treasuryBalance) throws IOException {
+        Properties seed = new Properties();
+        seed.setProperty("totalDebits", Long.toString(treasuryBalance));
+        seed.setProperty("totalCredits", Long.toString(treasuryBalance));
+        seed.setProperty("balance.system:minemas-treasury", Long.toString(treasuryBalance));
+        try (var out = java.nio.file.Files.newOutputStream(file)) {
+            seed.store(out, "test fixture: previously funded treasury");
+        }
+        return new TomatLedger(file);
+    }
 }
