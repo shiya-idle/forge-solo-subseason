@@ -70,7 +70,7 @@ final class MinemasActivityProgress {
     void load(Properties properties, String prefix) {
         parcelsByRoute.clear();
         ingredients.clear();
-        for (String key : properties.stringPropertyNames()) {
+        for (String key : new java.util.TreeSet<>(properties.stringPropertyNames())) {
             if (!key.startsWith(prefix)) continue;
             String suffix = key.substring(prefix.length());
             try {
