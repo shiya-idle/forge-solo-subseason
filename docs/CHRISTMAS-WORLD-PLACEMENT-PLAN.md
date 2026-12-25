@@ -1,10 +1,10 @@
 # Christmas World placement plan
 
-Status: design-only; no world save has been modified.
+Status: a code-based automatic generator is now implemented on the branch; no world save has been modified. See [CHRISTMAS-WORLD-GENERATOR.md](CHRISTMAS-WORLD-GENERATOR.md) for commands and validation gates.
 
 ## Placement rules
 - Target dimension: fern:forge_christmas_test; verify the live registry key before placement.
-- Anchor: existing Christmas World spawn. Coordinates below are offsets, not absolute coordinates.
+- Anchor: recovered Christmas World spawn `(140, 22, 103)`. Coordinates below are offsets, not absolute coordinates.
 - Preserve terrain and existing builds. Survey every footprint and full height; move a build rather than clear an occupied area.
 - Keep at least 7 blocks between standalone buildings and a 5-block clear path around activity stations.
 - Do not change the Main World border. Christmas World target: 100,000-block diameter (±50,000 X/Z from its verified center).
@@ -26,7 +26,7 @@ North is negative Z. Coordinates are proposed footprint centers.
 | Train station / short rail loop | (0, 125) | 45 × 25 |
 | Ice palace / aurora terrace | (90, -100) | 39 × 35 |
 
-These are planning reservations, not measured structure dimensions. Recalculate after importing and inspecting each schematic's origin, rotation, bounding box, palette, and block-entity data.
+These were planning reservations. The first generator implementation uses compact original vanilla-block builds rather than importing candidate schematics; verify actual footprints on a disposable save before live placement.
 
 ## Small free structure candidates
 These are candidate references only; no file has been downloaded or validated for the server.
@@ -50,7 +50,7 @@ A 30 KB Northstar Christmas Lodge is also listed at Abfielder (42 × 28 × 42), 
 8. Prepare a backup-first deployment package only after successful tests. Production placement requires explicit owner approval.
 
 ## Blockers
-- Actual Christmas World save and spawn coordinates are not available in this repository context.
+- The actual Christmas World save is not available in this repository context; the recovered spawn anchor is `(140, 22, 103)`.
 - No schematic has been downloaded, inspected, or tested against the exact 26.3 runtime.
 - Licence compatibility with Forge's monetization status is unconfirmed.
-- No live-world structure placement or border change has been performed.
+- No live-world structure placement or border change has been performed. The generator still needs a successful exact-version build and disposable-save test.
