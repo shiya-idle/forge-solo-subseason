@@ -122,14 +122,14 @@ public final class ChristmasWorldGenerator implements ModInitializer {
         path(out, used, 62, 43, 3); path(out, used, -62, 8, 3);
         path(out, used, -75, -65, 3); path(out, used, 90, -100, 3);
         tree(out, used, SX, GROUND + 1, SZ, 15);
-        hut(out, used, 140, 41, 35, 27, 7, Blocks.SPRUCE_PLANKS, Blocks.RED_WOOL);
-        hut(out, used, 188, 45, 27, 21, 6, Blocks.SPRUCE_PLANKS, Blocks.WHITE_WOOL);
-        hut(out, used, 202, 111, 23, 21, 6, Blocks.SPRUCE_PLANKS, Blocks.BROWN_TERRACOTTA);
-        hut(out, used, 202, 146, 31, 15, 5, Blocks.SPRUCE_PLANKS, Blocks.RED_WOOL);
+        hut(out, used, 140, 41, 35, 27, 7, Blocks.SPRUCE_PLANKS, Blocks.BRICKS);
+        hut(out, used, 188, 45, 27, 21, 6, Blocks.SPRUCE_PLANKS, Blocks.SNOW_BLOCK);
+        hut(out, used, 202, 111, 23, 21, 6, Blocks.SPRUCE_PLANKS, Blocks.SPRUCE_LOG);
+        hut(out, used, 202, 146, 31, 15, 5, Blocks.SPRUCE_PLANKS, Blocks.BRICKS);
         pond(out, used, 140, GROUND, 173, 21);
         hut(out, used, 78, 111, 25, 19, 6, Blocks.SPRUCE_PLANKS, Blocks.SPRUCE_PLANKS);
         forest(out, used, 65, GROUND, 38);
-        hut(out, used, 140, 228, 39, 19, 6, Blocks.SPRUCE_PLANKS, Blocks.WHITE_WOOL);
+        hut(out, used, 140, 228, 39, 19, 6, Blocks.SPRUCE_PLANKS, Blocks.SNOW_BLOCK);
         palace(out, used, 230, GROUND, 3);
         return out;
     }
@@ -157,7 +157,7 @@ public final class ChristmasWorldGenerator implements ModInitializer {
         for(int i=0;i<h-2;i++){int r=Math.max(1,(h-i)/3);for(int dx=-r;dx<=r;dx++)for(int dz=-r;dz<=r;dz++)
             if(Math.abs(dx)+Math.abs(dz)<=r+1)put(o,u,x+dx,y+i+2,z+dz,Blocks.SPRUCE_LEAVES);}
         put(o,u,x,y+h,z,Blocks.GLOWSTONE);
-        for(int i=0;i<8;i++){double a=Math.PI*i/4;put(o,u,x+(int)Math.round(Math.cos(a)*5),y+5,z+(int)Math.round(Math.sin(a)*5),i%2==0?Blocks.RED_WOOL:Blocks.YELLOW_WOOL);}
+        for(int i=0;i<8;i++){double a=Math.PI*i/4;put(o,u,x+(int)Math.round(Math.cos(a)*5),y+5,z+(int)Math.round(Math.sin(a)*5),i%2==0?Blocks.BRICKS:Blocks.GLOWSTONE);}
     }
     private static void hut(List<Place> o, Set<Long> u, int cx,int cz,int w,int d,int h,Block wall,Block roof) {
         int x0=cx-w/2,z0=cz-d/2;
@@ -179,7 +179,7 @@ public final class ChristmasWorldGenerator implements ModInitializer {
     }
     private static void pond(List<Place> o,Set<Long>u,int x,int y,int z,int r){
         disk(o,u,x,y,z,r,Blocks.PACKED_ICE);ring(o,u,x,y+1,z,r,Blocks.SNOW_BLOCK);
-        hut(o,u,x+29,z,15,13,5,Blocks.SPRUCE_PLANKS,Blocks.RED_WOOL);
+        hut(o,u,x+29,z,15,13,5,Blocks.SPRUCE_PLANKS,Blocks.BRICKS);
     }
     private static void forest(List<Place>o,Set<Long>u,int x,int y,int z){
         for(int i=0;i<13;i++){int tx=x+(i%4)*9-12,tz=z+(i/4)*11-11,h=7+i%4;
