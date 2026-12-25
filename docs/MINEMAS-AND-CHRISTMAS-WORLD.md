@@ -8,7 +8,7 @@ This document records the intended event/world design. It is not a claim that ev
 - The event takes place only in the primary overworld (the server's configured main world).
 - Every online player receives the event title announcement regardless of their current dimension.
 - Only players physically in the main overworld may join, score, or interact with event objectives.
-- All five activities are intended to support solo play. Party/team membership and shared progression remain planned work.
+- All five activities support solo participation. UUID-based parties support up to four enrolled players and maintain a separate shared score; objective inventories and personal progress remain individual.
 - Event progress and rewards must be tracked by UUID, not player name.
 - Participation must not require PvP, item loss, or access to another dimension.
 - Event progress must be persisted and duplicate objective claims must be rejected.
@@ -16,19 +16,19 @@ This document records the intended event/world design. It is not a claim that ev
 ## Five activities
 
 ### 1. Parcel Dash
-A route-based delivery activity. Players collect marked parcels from several pickup points and deliver them to the matching festive stalls before the round timer expires. Solo players can complete a route; teams can split pickup and delivery routes. Score is based on completed deliveries, not raw item drops.
+A route-based delivery activity. Players collect marked parcels from route-labelled pickup points and deliver them to stalls with the same route ID. Each player's virtual carry inventory is capped at five parcels. Teams may coordinate, but parcels and score remain personal.
 
 ### 2. Snowglobe Search
 A world exploration activity. A round reveals clues to several hidden snowglobes in the main overworld. Each UUID can claim each clue reward once per round. Teams can share clue-solving, but a single pickup cannot be duplicated by relogging or swapping dimensions.
 
 ### 3. Gingerbread Workshop
-A cooperative crafting-and-assembly activity. Players gather event-provided ingredients from marked stations and contribute them to a shared recipe board to complete themed builds. Ingredients are virtual event progress, not valuable survival inventory items.
+A virtual crafting activity. Each player gathers typed ingredients and completes one of three recipes at a matching board station. Ingredients are event progress, not valuable survival inventory items; recipe inventories are currently personal rather than shared.
 
 ### 4. Reindeer Route Rally
-A timed checkpoint course through a marked route in the main overworld. It is a movement and navigation challenge with optional team relay scoring. Checkpoints validate order and distance server-side; no client-submitted times are trusted.
+A timed checkpoint course through a marked route in the main overworld. It is a movement and navigation challenge with optional team relay scoring. Checkpoints validate order and use server-side elapsed time; no client-submitted times are trusted. Distance validation between checkpoints is not implemented yet.
 
 ### 5. Star of Minemas
-A planned server-wide cooperative finale. Players contribute light tokens earned in other activities to restore a giant festive star at the event plaza. The current prototype tracks a global contribution counter and deducts one personal token per contribution, but it does not yet implement contribution tiers, party sharing, or a fully surfaced shared finale.
+A server-wide contribution objective. Players contribute light tokens earned in other activities; each contribution advances the global counter and consumes one personal token. The current prototype announces milestones at 25, 100, and 250 contributions. It does not yet include a staged visual restoration, party token pooling, or rewards.
 
 ## Event lifecycle and safety
 
