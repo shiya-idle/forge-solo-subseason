@@ -64,3 +64,8 @@ Avoid replacing existing builds. New structures should be placed in surveyed emp
 4. Build and run CI.
 5. Validate structure placement on a copy of the Christmas world before touching the live save.
 6. Do not deploy automatically; provide a backup-first installation plan.
+
+
+## Current implementation note
+
+The Fabric event controller now persists pause state and remaining round duration. `/minemas pause` freezes the countdown and disables joining/objective interactions; `/minemas resume` restores the remaining time. This is server-side behavior and still requires Java and Bedrock client validation on a test server.
