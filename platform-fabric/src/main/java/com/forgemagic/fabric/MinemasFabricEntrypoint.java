@@ -253,7 +253,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                 .sorted((a, b) -> Integer.compare(b.getValue().score, a.getValue().score))
                 .limit(10)
                 .forEach(entry -> {
-                    ServerPlayer online = viewer.getServer().getPlayerList().getPlayer(entry.getKey());
+                    ServerPlayer online = viewer.level().getServer().getPlayerList().getPlayer(entry.getKey());
                     String name = online != null ? online.getName().getString()
                             : entry.getValue().playerName;
                     if (name == null || name.isBlank()) name = entry.getKey().toString().substring(0, 8);
