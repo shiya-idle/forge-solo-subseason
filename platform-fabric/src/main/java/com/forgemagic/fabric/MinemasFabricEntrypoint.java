@@ -247,7 +247,12 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
 
     private int pause(MinecraftServer server) {
         if (!active || paused) return 0;
-        pausedRemainingMillis = Math.max(0, endsAt - Instant.now().toEpochMilli());
+        long remaining = endsAt - Instant.now().toEpochMilli();
+        if (remaining <= 0) {
+            finish(server);
+            return 0;
+        }
+        pausedRemainingMillis = remaining;
         paused = true;
         save();
         announce(server, "MINEMAS", "The event is paused by an administrator.");
@@ -255,7 +260,11 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
     }
 
     private int resume(MinecraftServer server) {
-        if (!active || !paused || pausedRemainingMillis <= 0) return 0;
+        if (!active || !paused) return 0;
+        if (pausedRemainingMillis <= 0) {
+            finish(server);
+            return 0;
+        }
         endsAt = Instant.now().toEpochMilli() + pausedRemainingMillis;
         pausedRemainingMillis = 0;
         paused = false;
