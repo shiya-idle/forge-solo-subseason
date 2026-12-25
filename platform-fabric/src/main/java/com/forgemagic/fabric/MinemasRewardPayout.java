@@ -22,7 +22,7 @@ final class MinemasRewardPayout {
             String key = "minemas:" + roundId + ":" + entry.getKey();
             if (ledger.hasCommitted(key)) continue;
             boolean committed = ledger.transfer(key, "MINEMAS_REWARD",
-                    Map.of(TomatLedger.MINT, amount),
+                    Map.of(config.fundingAccount(), amount),
                     Map.of(TomatLedger.account(entry.getKey()), amount));
             if (committed) paid.put(entry.getKey(), amount);
             else failed.add(entry.getKey());
