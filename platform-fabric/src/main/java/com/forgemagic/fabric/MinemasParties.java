@@ -92,7 +92,7 @@ final class MinemasParties {
     void addScore(UUID player, int amount) {
         if (amount <= 0) return;
         Party party = partyOf(player);
-        if (party != null) party.score = Math.addExact(party.score, amount);
+        if (party != null) party.score = (int) Math.min(Integer.MAX_VALUE, (long) party.score + amount);
     }
 
     String describe(UUID player) {
@@ -192,7 +192,8 @@ final class MinemasParties {
 
     private static String safeName(String name) {
         if (name == null || name.isBlank()) return "Player";
-        return name.replaceAll("[\\r\\n§]", "").substring(0, Math.min(16, name.length()));
+        String cleaned = name.replaceAll("[\\r\\n§]", "");
+        return cleaned.isBlank() ? "Player" : cleaned.substring(0, Math.min(16, cleaned.length()));
     }
 
     private static String shortId(UUID id) {
