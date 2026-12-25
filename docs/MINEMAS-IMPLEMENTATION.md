@@ -15,6 +15,9 @@ The Fabric server module now registers `MinemasFabricEntrypoint`. The event is s
 - `/minemas party disband` — disband and discard that party's current-round score.
 - `/minemas party info` — show current party size, owner, and shared score.
 - `/minemas party leaderboard` — show the top ten party scores.
+- `/minemas rewards` — show the current round's reward snapshot and next-round configuration.
+- `/minemas rewards reload` — reload `config/minemas-rewards.properties` for the next round (Fern admin/operator only).
+- `/minemas rewards distribute` — retry unpaid rewards after a round ends (Fern admin/operator only).
 - `/minemas start [minutes]` — start a fresh round (default 30 minutes; Fern admin/operator only).
 - `/minemas pause` — freeze the timer and disable participation (Fern admin/operator only).
 - `/minemas resume` — continue with the saved remaining duration (Fern admin/operator only).
@@ -71,4 +74,12 @@ UUID-based parties, four-player membership, 60-second invitations, accept/declin
 - Typed recipe validation, ingredient consumption, and inventory persistence.
 - Malformed inventory counters and capacity limits.
 
-The current party and objective unit tests pass in CI. Live Java and Bedrock gameplay verification is outstanding. No reward payout is enabled: reward amounts, funding source, and idempotent claim records must be agreed against the existing economy ledger before implementation.
+Reward payout integration now uses the persistent TomatLedger with an idempotency key per round and player. It is disabled by default and creates `config/minemas-rewards.properties` with zero values:
+```properties
+enabled=false
+centavos-per-point=0
+max-centavos-per-player=0
+```
+Set an approved rate and per-player cap, set `enabled=true`, then run `/minemas rewards reload` before starting the next round. The round snapshots that schedule; payouts occur when the round ends. If a payout is interrupted, an admin can retry with `/minemas rewards distribute` before starting another round. Values are integer centavos (100 = TMT 1.00). No reward amount is preselected by this implementation.
+
+The current party, objective, and reward-config unit tests pass in CI. Live Java and Bedrock gameplay verification is outstanding.
