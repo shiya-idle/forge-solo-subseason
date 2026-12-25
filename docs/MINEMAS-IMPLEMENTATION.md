@@ -22,7 +22,7 @@ The Fabric server module now registers `MinemasFabricEntrypoint`. The event is s
 - `/minemas dimension <namespace:id>` — configure the primary event dimension (Fern admin/operator only).
 - `/minemas station <type> <id> <x> <y> <z>` — register the block at those coordinates in the current dimension (Fern admin/operator only).
 
-The default event dimension is `minecraft:overworld`. Set the correct identifier before configuring stations if the server's primary overworld uses a custom identifier.
+The default event dimension is `minecraft:overworld`. Set the correct identifier before configuring stations if the server's primary overworld uses a custom identifier. Parcel pickup and delivery station IDs must match exactly. Snowglobe IDs may use `plaza_`, `forest_`, `station_`, or `palace_` prefixes to require the corresponding clue.
 
 ## Station types
 
@@ -37,7 +37,7 @@ The default event dimension is `minecraft:overworld`. Set the correct identifier
 | Reindeer Route Rally | `reindeer_checkpoint` | Integer `1`, `2`, then `3`; checkpoint 1 starts the timer, checkpoints must be completed in order, and the route expires after 10 minutes. Finishing within 60 seconds earns a 20-point bonus; within 120 seconds earns 10 points. Best time is persisted. |
 | Star of Minemas | `star` | Consumes one earned light token per contribution; global announcements trigger at 25, 100, and 250 contributions |
 
-Stations are configured against exact block coordinates. Players interact with the configured block itself. The event rejects station interactions outside the configured event dimension. Progress and station definitions are stored atomically in `config/minemas.properties` and keyed by player UUID.
+Stations are configured against exact block coordinates. Players interact with the configured block itself. The event rejects station interactions outside the configured event dimension. Parcel and ingredient inventories, clues, snowglobe claims, personal scores, party state, and station definitions are stored in `config/minemas.properties` using an atomic replacement save and UUID keys.
 
 ## Current implementation boundary
 
@@ -71,4 +71,4 @@ UUID-based parties, four-player membership, 60-second invitations, accept/declin
 - Typed recipe validation, ingredient consumption, and inventory persistence.
 - Malformed inventory counters and capacity limits.
 
-The unit tests still require a successful CI run. Live Java and Bedrock gameplay verification is outstanding. No reward payout is enabled: reward amounts, funding source, and idempotent claim records must be agreed against the existing economy ledger before implementation.
+The current party and objective unit tests pass in CI. Live Java and Bedrock gameplay verification is outstanding. No reward payout is enabled: reward amounts, funding source, and idempotent claim records must be agreed against the existing economy ledger before implementation.
