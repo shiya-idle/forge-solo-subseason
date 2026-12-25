@@ -167,8 +167,8 @@ public final class ChristmasWorldGenerator implements ModInitializer {
         }
         for(int y=2;y<=h-1;y++){put(o,u,cx,GROUND+y,z0,Blocks.GLASS);put(o,u,cx,GROUND+y,z0+d-1,Blocks.GLASS);}
         for(int layer=0;layer<3;layer++){int inset=layer;
-            for(int x=inset;x<w-inset;x++){put(o,u,x0+x,GROUND+h+1+layer,z0+inset,roof);put(o,u,x0+x,GROUND+h+1+layer,z0+d-1-inset,roof);}
-            for(int z=inset;z<d-inset;z++){put(o,u,x0+inset,GROUND+h+1+layer,z0+z,roof);put(o,u,x0+w-1-inset,GROUND+h+1+layer,z0+z,roof);}
+            for(int x=inset;x<w-inset;x++)for(int z=inset;z<d-inset;z++)
+                put(o,u,x0+x,GROUND+h+1+layer,z0+z,roof);
         }
         put(o,u,cx-w/2+2,GROUND+1,cz,Blocks.LANTERN);put(o,u,cx+w/2-2,GROUND+1,cz,Blocks.LANTERN);
     }
