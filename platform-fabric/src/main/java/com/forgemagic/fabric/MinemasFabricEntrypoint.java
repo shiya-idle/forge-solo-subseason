@@ -390,7 +390,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                 + " §8| §7Rate: §f" + rewardConfig.centavosPerPoint()
                 + " §8| §7Cap: §f" + rewardConfig.maxCentavosPerPlayer()));
         TomatLedger ledger = TomatEconomyEntrypoint.currentLedger();
-        if (ledger != null) player.sendSystemMessage(Component.literal("§7Treasury "
+        if (ledger != null && ForgeSoloFabric.isAdmin(player)) player.sendSystemMessage(Component.literal("§7Treasury "
                 + rewardConfig.fundingAccount() + ": §f" + TomatMoney.format(ledger.balance(rewardConfig.fundingAccount()))));
         player.sendSystemMessage(Component.literal("§7Admins: edit config/minemas-rewards.properties, then run /minemas rewards reload."));
         return 1;
