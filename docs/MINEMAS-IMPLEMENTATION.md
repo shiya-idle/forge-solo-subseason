@@ -42,4 +42,4 @@ Do not deploy to the production server until the build is green, station coordin
 
 ## Lifecycle controls
 
-Administrators can pause and resume a live round with `/minemas pause` and `/minemas resume`. Pausing stores the remaining duration; resuming rebuilds the deadline. Both states are persisted across server restarts. Stations and joining are disabled while paused.
+Administrators can pause and resume a live round with `/minemas pause` and `/minemas resume`. Pausing stores the remaining duration; resuming rebuilds the deadline. Both states are persisted across server restarts. Stations and joining are disabled while paused. If the round deadline has already elapsed when pause or resume is requested, the event is finalized instead of entering or remaining in a zero-duration paused state.
