@@ -1,12 +1,14 @@
 # Minemas seasonal event and Christmas world expansion
 
+This document records the intended event/world design. It is not a claim that every listed feature is implemented; see the implementation status at the end.
+
 ## Scope
 
 - The event is called **Minemas**.
 - The event takes place only in the primary overworld (the server's configured main world).
 - Every online player receives the event title announcement regardless of their current dimension.
 - Only players physically in the main overworld may join, score, or interact with event objectives.
-- All five activities are independently playable. Solo participation and party/team participation are both supported.
+- All five activities are intended to support solo play. Party/team membership and shared progression remain planned work.
 - Event progress and rewards must be tracked by UUID, not player name.
 - Participation must not require PvP, item loss, or access to another dimension.
 - Event progress must be persisted and duplicate objective claims must be rejected.
@@ -26,7 +28,7 @@ A cooperative crafting-and-assembly activity. Players gather event-provided ingr
 A timed checkpoint course through a marked route in the main overworld. It is a movement and navigation challenge with optional team relay scoring. Checkpoints validate order and distance server-side; no client-submitted times are trusted.
 
 ### 5. Star of Minemas
-A server-wide cooperative finale. Players contribute light tokens earned in any of the other activities to restore a giant festive star at the event plaza. Contributions count once per UUID per token tier; progress is shared globally. The finale remains available even to players who only want to participate in this activity.
+A planned server-wide cooperative finale. Players contribute light tokens earned in other activities to restore a giant festive star at the event plaza. The current prototype tracks a global contribution counter and deducts one personal token per contribution, but it does not yet implement contribution tiers, party sharing, or a fully surfaced shared finale.
 
 ## Event lifecycle and safety
 
@@ -69,3 +71,11 @@ Avoid replacing existing builds. New structures should be placed in surveyed emp
 ## Current implementation note
 
 The Fabric event controller now persists pause state and remaining round duration. `/minemas pause` freezes the countdown and disables joining/objective interactions; `/minemas resume` restores the remaining time. This is server-side behavior and still requires Java and Bedrock client validation on a test server.
+
+## Implementation status (verified against current branch)
+
+Implemented in the Fabric prototype: round start/stop/countdown, pause/resume persistence, enrollment, UUID-based personal progress, block-coordinate stations for all five activity types, basic parcel/ingredient/token loops, unique snowglobe claims per player, ordered three-checkpoint rally with a ten-minute route timeout and speed bonuses, personal score leaderboard, and a global star contribution counter.
+
+Not implemented yet: parties/teams and shared personal progress; route-distance validation beyond normal block interaction range; clue-driven snowglobe progression; matching parcel pickup/delivery routes; reward payout/claim integration; a complete shared Star finale; custom Bedrock UI; live Java/Bedrock integration tests; Christmas structures and dimension-specific border enforcement.
+
+The current prototype's parcel, ingredient, and star stations are intentionally simple virtual counters. They are not yet the full route/crafting/finale designs described above. Do not describe this branch as release-complete or deploy it to production.
