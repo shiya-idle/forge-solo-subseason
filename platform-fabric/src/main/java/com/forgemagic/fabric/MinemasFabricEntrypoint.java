@@ -65,6 +65,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
     @Override
     public void onInitialize() {
         load();
+        reloadRewardConfig();
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (active && !paused && Instant.now().toEpochMilli() >= endsAt) finish(server);
         });
@@ -383,6 +384,7 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                 + (roundRewardsEnabled ? "enabled" : "disabled")));
         player.sendSystemMessage(Component.literal("§7Current round rate: §f" + roundRewardRate
                 + " centavos/point §8| §7Player cap: §f" + roundRewardCap + " centavos"));
+        player.sendSystemMessage(Component.literal("§7Current round treasury: §f" + roundRewardFundingAccount));
         player.sendSystemMessage(Component.literal("§7Next-round config: §f"
                 + (rewardConfig.enabled() ? "enabled" : "disabled")
                 + " §8| §7Rate: §f" + rewardConfig.centavosPerPoint()
