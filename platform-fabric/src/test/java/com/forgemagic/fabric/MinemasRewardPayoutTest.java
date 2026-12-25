@@ -55,6 +55,26 @@ class MinemasRewardPayoutTest {
         assertTrue(result.failed().isEmpty());
         assertEquals(0, ledger.balance(player));
     }
+    @Test
+    void underfundedTreasuryCannotCreateTomats() {
+        UUID player = UUID.randomUUID();
+        Properties properties = new Properties();
+        properties.setProperty("enabled", "true");
+        properties.setProperty("centavos-per-point", "25");
+        properties.setProperty("max-centavos-per-player", "1000");
+        properties.setProperty("funding-account", "system:minemas-treasury");
+        MinemasRewardConfig config = MinemasRewardConfig.from(properties);
+        TomatLedger ledger = fundedLedger(temporaryDirectory.resolve("underfunded.properties"), 100);
+
+        MinemasRewardPayout.Distribution result = MinemasRewardPayout.distribute(
+                ledger, "round-1", Map.of(player, 20), config);
+
+        assertTrue(result.paid().isEmpty());
+        assertTrue(result.failed().contains(player));
+        assertEquals(0, ledger.balance(player));
+        assertEquals(100, ledger.balance("system:minemas-treasury"));
+    }
+
     private TomatLedger fundedLedger(Path file, long treasuryBalance) throws IOException {
         Properties seed = new Properties();
         seed.setProperty("totalDebits", Long.toString(treasuryBalance));
