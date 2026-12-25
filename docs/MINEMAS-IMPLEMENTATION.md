@@ -42,7 +42,7 @@ Stations are configured against exact block coordinates. Players interact with t
 
 This is the first playable server-side slice, not the complete seasonal event release:
 - Implemented: event start/stop/timer, cross-dimension announcements, enrollment, five objective interaction loops, per-UUID score/progress, persistence, duplicate snowglobe protection, named leaderboard display, dimension gating, and a timed three-checkpoint Reindeer Route Rally with persisted best times and speed bonuses.
-- Not implemented yet: team/party sharing, reward payout/claim flow, richer clue text and multi-stage delivery routes, event-specific Bedrock UI, and integration tests with live Java and Bedrock clients.
+- Not implemented yet: reward payout/claim flow, richer clue text and multi-stage delivery routes, event-specific Bedrock UI, and integration tests with live Java and Bedrock clients.
 - A successful Gradle/CI build is required before this branch is considered ready to merge. Live server verification is still required after installation.
 
 Do not deploy to the production server until the build is green, station coordinates are surveyed, and a backup is available.
@@ -77,7 +77,7 @@ Party progression is not implemented yet. The first safe implementation should b
 - Persist party ID, owner UUID, member UUIDs, and current-round shared score in the same atomic event-state write.
 - On load, reject malformed parties, duplicate memberships, missing owners, and parties over the member cap; never guess ownership from player names.
 - At a new round, reset party scores but retain valid party membership.
-- If a party is disbanded, its current-round score is retained in a round-history record or discarded according to an explicit policy before release; do not silently transfer it to another party.
+- Disbanding explicitly discards the party's current-round score; it is never transferred to another party.
 
 ### Automated tests added
 - Membership uniqueness, owner/member caps, invite expiry, accept/decline, leave, transfer, and disband.
