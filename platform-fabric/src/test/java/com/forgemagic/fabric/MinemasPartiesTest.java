@@ -33,7 +33,7 @@ class MinemasPartiesTest {
     }
 
     @Test
-    void joiningDoesNotImportEarlierPartyScoreAndNewRoundResetsOnlyScore() {
+    void joiningPreservesExistingPartyScoreAndNewRoundResetsOnlyScore() {
         MinemasParties parties = new MinemasParties();
         UUID owner = UUID.randomUUID();
         UUID lateMember = UUID.randomUUID();
