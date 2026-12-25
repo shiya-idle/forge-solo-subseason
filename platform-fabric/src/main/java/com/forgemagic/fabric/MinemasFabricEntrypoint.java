@@ -170,16 +170,32 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                 int checkpoint;
                 try { checkpoint = Integer.parseInt(station.id()); }
                 catch (NumberFormatException ignored) { return false; }
-                if (checkpoint != p.nextCheckpoint) return false;
+                if (checkpoint < 1 || checkpoint > 3 || checkpoint != p.nextCheckpoint) return false;
+                long now = Instant.now().toEpochMilli();
+                if (checkpoint == 1) {
+                    p.rallyStartedAt = now;
+                } else if (p.rallyStartedAt <= 0 || now - p.rallyStartedAt > 10 * 60_000L) {
+                    p.nextCheckpoint = 1;
+                    p.rallyStartedAt = 0;
+                    tell(player, "Reindeer route expired", "Restart at checkpoint 1. Routes have a 10-minute limit.");
+                    return false;
+                }
                 p.nextCheckpoint++;
                 p.score += 5;
-                if (checkpoint >= 3) {
+                if (checkpoint == 3) {
+                    long elapsed = Math.max(1, now - p.rallyStartedAt);
+                    p.bestRallyMillis = p.bestRallyMillis == 0 ? elapsed : Math.min(p.bestRallyMillis, elapsed);
+                    int speedBonus = elapsed <= 60_000L ? 20 : elapsed <= 120_000L ? 10 : 0;
+                    p.score += speedBonus;
                     p.nextCheckpoint = 1;
+                    p.rallyStartedAt = 0;
                     p.rallies++;
                     p.tokens++;
-                    tell(player, "Reindeer route complete!", "+5 points and 1 light token.");
+                    tell(player, "Reindeer route complete!",
+                            "+" + (5 + speedBonus) + " points, 1 light token, time " + (elapsed / 1000) + "s.");
                 } else {
-                    tell(player, "Checkpoint " + checkpoint + " cleared", "Continue to checkpoint " + (checkpoint + 1) + ".");
+                    tell(player, "Checkpoint " + checkpoint + " cleared",
+                            "Continue to checkpoint " + (checkpoint + 1) + ". Finish within 10 minutes.");
                 }
             }
             case "star" -> {
@@ -323,7 +339,8 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                 String prefix = "player." + entry.getKey() + ".";
                 p.setProperty(prefix + "stats", v.score + "," + v.parcels + "," + v.deliveries + ","
                         + v.ingredients + "," + v.workshopBuilds + "," + v.nextCheckpoint + ","
-                        + v.rallies + "," + v.tokens + "," + v.starContributions);
+                        + v.rallies + "," + v.tokens + "," + v.starContributions + ","
+                        + v.rallyStartedAt + "," + v.bestRallyMillis);
                 p.setProperty(prefix + "name", v.playerName == null ? "" : v.playerName);
                 p.setProperty(prefix + "snowglobes", String.join(";", v.snowglobes));
             }
@@ -362,13 +379,17 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
                 if (name.startsWith("player.") && name.endsWith(".stats")) {
                     UUID id = UUID.fromString(name.substring(7, name.length() - 6));
                     String[] v = p.getProperty(name, "").split(",");
-                    if (v.length == 9) {
+                    if (v.length == 9 || v.length == 11) {
                         PlayerProgress state = players.computeIfAbsent(id, ignored -> new PlayerProgress());
                         state.score = Integer.parseInt(v[0]); state.parcels = Integer.parseInt(v[1]);
                         state.deliveries = Integer.parseInt(v[2]); state.ingredients = Integer.parseInt(v[3]);
                         state.workshopBuilds = Integer.parseInt(v[4]); state.nextCheckpoint = Integer.parseInt(v[5]);
                         state.rallies = Integer.parseInt(v[6]); state.tokens = Integer.parseInt(v[7]);
                         state.starContributions = Integer.parseInt(v[8]);
+                        if (v.length == 11) {
+                            state.rallyStartedAt = Long.parseLong(v[9]);
+                            state.bestRallyMillis = Long.parseLong(v[10]);
+                        }
                     }
                 }
                 if (name.startsWith("player.") && name.endsWith(".name")) {
@@ -406,6 +427,8 @@ public final class MinemasFabricEntrypoint implements ModInitializer {
         int rallies;
         int tokens;
         int starContributions;
+        long rallyStartedAt;
+        long bestRallyMillis;
         final Set<String> snowglobes = new HashSet<>();
     }
 }
