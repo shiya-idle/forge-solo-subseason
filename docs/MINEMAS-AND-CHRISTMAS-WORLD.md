@@ -85,3 +85,8 @@ The current objective stations still use configured block interactions and virtu
 ## Detailed placement plan
 
 See [CHRISTMAS-WORLD-PLACEMENT-PLAN.md](CHRISTMAS-WORLD-PLACEMENT-PLAN.md) for the spawn-relative district layout, compact free schematic candidates, licence restrictions, import checklist, and outstanding world-save validation gates. The plan is design-only; it does not authorize or perform live-world placement.
+
+
+## Automatic Christmas World generator
+
+The Fabric branch now includes an admin-only code-based generator for the protected `fern:forge_christmas_test` dimension. It uses the recovered spawn anchor `(140, 22, 103)`, checks planned positions before writing, and places original vanilla-block structures in bounded tick batches. Use `/minemas-world preview`, then `/minemas-world generate confirm`, and `/minemas-world status` from inside that dimension. See [CHRISTMAS-WORLD-GENERATOR.md](CHRISTMAS-WORLD-GENERATOR.md). This is source implementation only: exact-version compilation, disposable-save validation, Java/Bedrock verification, and explicit production approval are still required. No live world has been changed.
