@@ -6,9 +6,9 @@ import java.nio.file.Path;
 import java.util.Properties;
 
 /** Optional score-based Minemas payout. Disabled and zero-funded until explicitly configured. */
-record MinemasRewardConfig(boolean enabled, long centavosPerPoint, long maxCentavosPerPlayer) {
+record MinemasRewardConfig(boolean enabled, long centavosPerPoint, long maxCentavosPerPlayer, String fundingAccount) {
     static MinemasRewardConfig disabled() {
-        return new MinemasRewardConfig(false, 0, 0);
+        return new MinemasRewardConfig(false, 0, 0, "");
     }
 
     static MinemasRewardConfig load(Path path) throws IOException {
@@ -18,6 +18,7 @@ record MinemasRewardConfig(boolean enabled, long centavosPerPoint, long maxCenta
             defaults.setProperty("enabled", "false");
             defaults.setProperty("centavos-per-point", "0");
             defaults.setProperty("max-centavos-per-player", "0");
+            defaults.setProperty("funding-account", "system:minemas-treasury");
             try (var out = Files.newOutputStream(path)) {
                 defaults.store(out, "Minemas rewards: edit only after approving the event reward schedule");
             }
@@ -35,10 +36,11 @@ record MinemasRewardConfig(boolean enabled, long centavosPerPoint, long maxCenta
             boolean enabled = Boolean.parseBoolean(properties.getProperty("enabled", "false"));
             long rate = Long.parseLong(properties.getProperty("centavos-per-point", "0"));
             long cap = Long.parseLong(properties.getProperty("max-centavos-per-player", "0"));
+            String fundingAccount = properties.getProperty("funding-account", "").trim();
             if (rate < 0 || cap < 0 || rate > TomatLedger.MAX_BALANCE || cap > TomatLedger.MAX_BALANCE) {
                 return disabled();
             }
-            return new MinemasRewardConfig(enabled && rate > 0 && cap > 0, rate, cap);
+            return new MinemasRewardConfig(enabled && rate > 0 && cap > 0 && !fundingAccount.isBlank(), rate, cap, fundingAccount);
         } catch (RuntimeException invalid) {
             return disabled();
         }
