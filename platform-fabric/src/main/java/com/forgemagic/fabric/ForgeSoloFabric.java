@@ -712,7 +712,7 @@ public final class ForgeSoloFabric implements ModInitializer {
             player.sendSystemMessage(Component.literal("§cThe Minemas Christmas world is currently unavailable."));
             return 0;
         }
-        if (player.level() != christmas) rememberMainWorldPlace(player);
+        if (isMainWorld(player)) rememberMainWorldPlace(player);
         BlockPos safe = findSafeMainWorldLanding(christmas, 140.5, 22.0, 103.5);
         if (safe == null) {
             player.sendSystemMessage(Component.literal("§cThe Christmas arrival point is not safe or loaded. No teleport was performed."));
