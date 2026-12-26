@@ -74,15 +74,15 @@ public final class BedrockFormService {
     public static boolean showMenuPanel(ServerPlayer player, Consumer<String> onAction) {
         List<String> labels = List.of("WAYPOINTS", "QUEST BOARD", "ARCANA", "CLASS STATUS",
                 "PLAYER MENU", "RETURN MENU", "LEADERBOARD", "MUSIC MENU", "CRAFTSMAN MENU",
-                "ESCHER DUNGEON", "‹ SKILLS", "UPGRADES  ›", "× CLOSE LOADOUT");
+                "ESCHER DUNGEON", "MINEMAS CHRISTMAS WORLD", "‹ SKILLS", "UPGRADES  ›", "× CLOSE LOADOUT");
         List<String> images = Collections.nCopies(labels.size(), "");
         String content = "SERVER FEATURES\nChoose an in-game destination. Server permissions remain in force.";
         return showButtons(player, "FORGE SOLO  •  MENU", content, labels, images, index -> {
             String[] commands = {"waypoints", "quests", "arcana", "class", "fern",
-                    "fern return", "leaderboard", "fern music", "craftsman", "waypoint dungeon"};
+                    "fern return", "leaderboard", "fern music", "craftsman", "waypoint dungeon", "fern minemas"};
             if (index >= 0 && index < commands.length) onAction.accept("command:" + commands[index]);
-            else if (index == 10) onAction.accept("open:skills");
-            else if (index == 11) onAction.accept("open:upgrades");
+            else if (index == 11) onAction.accept("open:skills");
+            else if (index == 12) onAction.accept("open:upgrades");
         });
     }
 
