@@ -79,8 +79,7 @@ public final class BedrockFormService {
                 "MINEMAS STATUS", "MINEMAS JOIN", "MINEMAS LEADERBOARD", "MINEMAS REWARDS",
                 "MINEMAS PARTY CREATE", "MINEMAS PARTY ACCEPT", "MINEMAS PARTY DECLINE",
                 "MINEMAS PARTY LEAVE", "MINEMAS PARTY INFO", "MINEMAS PARTY LEADERBOARD",
-                "MINEMAS PARTY DISBAND",
-                "‹ SKILLS", "UPGRADES  ›"));
+                "MINEMAS PARTY DISBAND"));
         List<String> commands = new java.util.ArrayList<>(List.of(
                 "waypoints", "quests", "arcana", "class", "fern", "fern return",
                 "leaderboard", "fern music", "craftsman", "waypoint dungeon", "fern minemas",
@@ -92,6 +91,8 @@ public final class BedrockFormService {
             labels.add("§cADMIN SECTION  •  OPEN ADMIN PANEL");
             commands.add("fern admin");
         }
+        labels.add("‹ SKILLS");
+        labels.add("UPGRADES  ›");
         labels.add("× CLOSE LOADOUT");
         List<String> images = Collections.nCopies(labels.size(), "");
         String content = "PLAYER COMMANDS  •  MINEMAS  •  WAYPOINTS"
