@@ -194,6 +194,8 @@ public final class ForgeSoloFabric implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             dispatcher.register(Commands.literal("fern")
                     .executes(ctx -> showPlayerMenu(ctx.getSource().getPlayerOrException()))
+                    .then(Commands.literal("minemas")
+                            .executes(ctx -> enterMinemasWorld(ctx.getSource().getPlayerOrException())))
                     .then(Commands.literal("return")
                             .executes(ctx -> showReturnPanel(ctx.getSource().getPlayerOrException()))
                             .then(Commands.literal("last").executes(ctx -> returnToLast(ctx.getSource().getPlayerOrException())))
@@ -684,8 +686,9 @@ public final class ForgeSoloFabric implements ModInitializer {
             return BedrockFormService.showMenuPanel(player, action -> panelAction(player, action)) ? 1 : 0;
         }
         if (ServerPlayNetworking.canSend(player, ForgeSoloPayloads.PANEL_OPEN_TYPE)) {
-            String entries = "Skills>skills panel;Quest Board>quests;Escher Dungeon>waypoint dungeon;Class Change>waypoint class;Vendor>forge shop list"
-                    + (isMainWorld(player) ? "" : ";Return to Main World>fern return");
+            String entries = "Skills>skills panel;Quest Board>quests;Waypoints>waypoints;Escher Dungeon>waypoint dungeon;Class Change>waypoint class;Vendor>forge shop list;Minemas Christmas World>fern minemas;Minemas Status>minemas status;Join Minemas>minemas join;Minemas Leaderboard>minemas leaderboard;Minemas Rewards>minemas rewards;Minemas Party Create>minemas party create;Minemas Party Accept>minemas party accept;Minemas Party Decline>minemas party decline;Minemas Party Leave>minemas party leave;Minemas Party Info>minemas party info;Minemas Party Leaderboard>minemas party leaderboard;Minemas Party Disband>minemas party disband"
+                    + (isMainWorld(player) ? "" : ";Return to Main World>fern return")
+                    + (isAdmin(player) ? ";ADMIN SECTION>fern admin" : "");
             ServerPlayNetworking.send(player, new ForgeSoloPayloads.PanelOpenPayload("MENU|FERN MENU|" + entries));
             return 1;
         }
@@ -695,8 +698,33 @@ public final class ForgeSoloFabric implements ModInitializer {
         player.sendSystemMessage(clickable("§5[ ESCHER DUNGEON ]", "/waypoint dungeon", "Enter the Escher Dungeon"));
         player.sendSystemMessage(clickable("§b[ CLASS CHANGE ]", "/waypoint class", "Travel to the Class Change Arena"));
         player.sendSystemMessage(clickable("§6[ VENDOR ]", "/forge shop list", "Open the Forge Vendor stock"));
+        player.sendSystemMessage(clickable("§c[ MINEMAS CHRISTMAS WORLD ]", "/fern minemas", "Travel to the Minemas Christmas event world"));
         if (!isMainWorld(player)) player.sendSystemMessage(clickable("§e[ RETURN TO MAIN WORLD ]", "/fern return", "Choose Last Seen Place or World Spawn"));
         player.sendSystemMessage(clickable("§8[ CLOSE ]", "/skills close", "Close the Fern menu"));
+        return 1;
+    }
+    private int enterMinemasWorld(ServerPlayer player) {
+        MinecraftServer server = player.level().getServer();
+        if (server == null) return 0;
+        ServerLevel christmas = java.util.stream.StreamSupport.stream(server.getAllLevels().spliterator(), false)
+                .filter(level -> level.dimension().identifier().toString().equals("fern:forge_christmas_test"))
+                .findFirst().orElse(null);
+        if (christmas == null) {
+            player.sendSystemMessage(Component.literal("§cThe Minemas Christmas world is currently unavailable."));
+            return 0;
+        }
+        if (isMainWorld(player)) rememberMainWorldPlace(player);
+        BlockPos safe = findSafeMainWorldLanding(christmas, 140.5, 22.0, 103.5);
+        if (safe == null) {
+            player.sendSystemMessage(Component.literal("§cThe Christmas arrival point is not safe or loaded. No teleport was performed."));
+            return 0;
+        }
+        if (!player.teleportTo(christmas, safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5,
+                Set.of(), player.getYRot(), player.getXRot(), false)) {
+            player.sendSystemMessage(Component.literal("§cThe server rejected the Christmas world teleport."));
+            return 0;
+        }
+        player.sendSystemMessage(Component.literal("§cWelcome to the Minemas Christmas World! §fUse the Fern Menu to travel."));
         return 1;
     }
     private int showReturnPanel(ServerPlayer player) {
@@ -904,7 +932,11 @@ public final class ForgeSoloFabric implements ModInitializer {
     }
     private void runBedrockMenuCommand(ServerPlayer player, String command) {
         if (!java.util.Set.of("waypoints", "waypoint dungeon", "quests", "arcana", "class", "fern", "fern return",
-                "leaderboard", "fern music", "craftsman").contains(command)) {
+                "fern minemas", "fern admin", "leaderboard", "fern music", "craftsman",
+                "minemas status", "minemas join", "minemas leaderboard", "minemas rewards",
+                "minemas party create", "minemas party accept", "minemas party decline",
+                "minemas party leave", "minemas party info").contains(command)
+                && !command.matches("minemas party invite [A-Za-z0-9_]{1,16}")) {
             player.sendSystemMessage(Component.literal("§cThat menu action is not available."));
             return;
         }

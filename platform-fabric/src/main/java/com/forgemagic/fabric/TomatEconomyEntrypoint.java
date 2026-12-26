@@ -11,7 +11,9 @@ import java.nio.file.Path;
 
 /** Fabric entrypoint for the Tomat wallet and persistent ledger. */
 public final class TomatEconomyEntrypoint implements ModInitializer {
-    private volatile TomatLedger ledger;
+    private static volatile TomatLedger ledger;
+
+    static TomatLedger currentLedger() { return ledger; }
 
     @Override
     public void onInitialize() {

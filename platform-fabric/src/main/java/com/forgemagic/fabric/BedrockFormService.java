@@ -72,17 +72,37 @@ public final class BedrockFormService {
     }
 
     public static boolean showMenuPanel(ServerPlayer player, Consumer<String> onAction) {
-        List<String> labels = List.of("WAYPOINTS", "QUEST BOARD", "ARCANA", "CLASS STATUS",
-                "PLAYER MENU", "RETURN MENU", "LEADERBOARD", "MUSIC MENU", "CRAFTSMAN MENU",
-                "ESCHER DUNGEON", "‹ SKILLS", "UPGRADES  ›", "× CLOSE LOADOUT");
+        List<String> labels = new java.util.ArrayList<>(List.of(
+                "WAYPOINTS", "QUEST BOARD", "ARCANA", "CLASS STATUS", "PLAYER MENU",
+                "RETURN MENU", "LEADERBOARD", "MUSIC MENU", "CRAFTSMAN MENU",
+                "ESCHER DUNGEON", "MINEMAS CHRISTMAS WORLD",
+                "MINEMAS STATUS", "MINEMAS JOIN", "MINEMAS LEADERBOARD", "MINEMAS REWARDS",
+                "MINEMAS PARTY CREATE", "MINEMAS PARTY ACCEPT", "MINEMAS PARTY DECLINE",
+                "MINEMAS PARTY LEAVE", "MINEMAS PARTY INFO", "MINEMAS PARTY LEADERBOARD",
+                "MINEMAS PARTY DISBAND"));
+        List<String> commands = new java.util.ArrayList<>(List.of(
+                "waypoints", "quests", "arcana", "class", "fern", "fern return",
+                "leaderboard", "fern music", "craftsman", "waypoint dungeon", "fern minemas",
+                "minemas status", "minemas join", "minemas leaderboard", "minemas rewards",
+                "minemas party create", "minemas party accept", "minemas party decline",
+                "minemas party leave", "minemas party info", "minemas party leaderboard",
+                "minemas party disband"));
+        if (ForgeSoloFabric.isAdmin(player)) {
+            labels.add("§cADMIN SECTION  •  OPEN ADMIN PANEL");
+            commands.add("fern admin");
+        }
+        labels.add("‹ SKILLS");
+        labels.add("UPGRADES  ›");
+        labels.add("× CLOSE LOADOUT");
         List<String> images = Collections.nCopies(labels.size(), "");
-        String content = "SERVER FEATURES\nChoose an in-game destination. Server permissions remain in force.";
+        String content = "PLAYER COMMANDS  •  MINEMAS  •  WAYPOINTS"
+                + (ForgeSoloFabric.isAdmin(player) ? "\nADMIN SECTION — operator controls" : "")
+                + "\nChoose an action. Server permissions remain enforced.";
+        int skillsIndex = commands.size();
         return showButtons(player, "FORGE SOLO  •  MENU", content, labels, images, index -> {
-            String[] commands = {"waypoints", "quests", "arcana", "class", "fern",
-                    "fern return", "leaderboard", "fern music", "craftsman", "waypoint dungeon"};
-            if (index >= 0 && index < commands.length) onAction.accept("command:" + commands[index]);
-            else if (index == 10) onAction.accept("open:skills");
-            else if (index == 11) onAction.accept("open:upgrades");
+            if (index >= 0 && index < commands.size()) onAction.accept("command:" + commands.get(index));
+            else if (index == skillsIndex) onAction.accept("open:skills");
+            else if (index == skillsIndex + 1) onAction.accept("open:upgrades");
         });
     }
 
