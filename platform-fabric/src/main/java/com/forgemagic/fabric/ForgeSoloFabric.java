@@ -706,7 +706,7 @@ public final class ForgeSoloFabric implements ModInitializer {
     private int enterMinemasWorld(ServerPlayer player) {
         MinecraftServer server = player.level().getServer();
         if (server == null) return 0;
-        ServerLevel christmas = server.getAllLevels().stream()
+        ServerLevel christmas = java.util.stream.StreamSupport.stream(server.getAllLevels().spliterator(), false)
                 .filter(level -> level.dimension().identifier().toString().equals("fern:forge_christmas_test"))
                 .findFirst().orElse(null);
         if (christmas == null) {
