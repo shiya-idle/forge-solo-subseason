@@ -77,15 +77,17 @@ public final class BedrockFormService {
                 "RETURN MENU", "LEADERBOARD", "MUSIC MENU", "CRAFTSMAN MENU",
                 "ESCHER DUNGEON", "MINEMAS CHRISTMAS WORLD",
                 "MINEMAS STATUS", "MINEMAS JOIN", "MINEMAS LEADERBOARD", "MINEMAS REWARDS",
-                "MINEMAS PARTY CREATE", "MINEMAS PARTY INVITE", "MINEMAS PARTY ACCEPT",
-                "MINEMAS PARTY DECLINE", "MINEMAS PARTY LEAVE", "MINEMAS PARTY INFO",
+                "MINEMAS PARTY CREATE", "MINEMAS PARTY ACCEPT", "MINEMAS PARTY DECLINE",
+                "MINEMAS PARTY LEAVE", "MINEMAS PARTY INFO", "MINEMAS PARTY LEADERBOARD",
+                "MINEMAS PARTY DISBAND",
                 "‹ SKILLS", "UPGRADES  ›"));
         List<String> commands = new java.util.ArrayList<>(List.of(
                 "waypoints", "quests", "arcana", "class", "fern", "fern return",
                 "leaderboard", "fern music", "craftsman", "waypoint dungeon", "fern minemas",
                 "minemas status", "minemas join", "minemas leaderboard", "minemas rewards",
-                "minemas party create", "minemas party invite", "minemas party accept",
-                "minemas party decline", "minemas party leave", "minemas party info"));
+                "minemas party create", "minemas party accept", "minemas party decline",
+                "minemas party leave", "minemas party info", "minemas party leaderboard",
+                "minemas party disband"));
         if (ForgeSoloFabric.isAdmin(player)) {
             labels.add("§cADMIN SECTION  •  OPEN ADMIN PANEL");
             commands.add("fern admin");
