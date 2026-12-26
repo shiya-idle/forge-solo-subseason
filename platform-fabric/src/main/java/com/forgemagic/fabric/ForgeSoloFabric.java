@@ -686,8 +686,9 @@ public final class ForgeSoloFabric implements ModInitializer {
             return BedrockFormService.showMenuPanel(player, action -> panelAction(player, action)) ? 1 : 0;
         }
         if (ServerPlayNetworking.canSend(player, ForgeSoloPayloads.PANEL_OPEN_TYPE)) {
-            String entries = "Skills>skills panel;Quest Board>quests;Escher Dungeon>waypoint dungeon;Class Change>waypoint class;Vendor>forge shop list;Minemas Christmas World>fern minemas"
-                    + (isMainWorld(player) ? "" : ";Return to Main World>fern return");
+            String entries = "Skills>skills panel;Quest Board>quests;Waypoints>waypoints;Escher Dungeon>waypoint dungeon;Class Change>waypoint class;Vendor>forge shop list;Minemas Christmas World>fern minemas;Minemas Status>minemas status;Join Minemas>minemas join;Minemas Leaderboard>minemas leaderboard;Minemas Rewards>minemas rewards;Minemas Party Create>minemas party create;Minemas Party Invite>minemas party invite;Minemas Party Accept>minemas party accept;Minemas Party Decline>minemas party decline;Minemas Party Leave>minemas party leave;Minemas Party Info>minemas party info"
+                    + (isMainWorld(player) ? "" : ";Return to Main World>fern return")
+                    + (isAdmin(player) ? ";ADMIN SECTION>fern admin" : "");
             ServerPlayNetworking.send(player, new ForgeSoloPayloads.PanelOpenPayload("MENU|FERN MENU|" + entries));
             return 1;
         }
@@ -931,7 +932,11 @@ public final class ForgeSoloFabric implements ModInitializer {
     }
     private void runBedrockMenuCommand(ServerPlayer player, String command) {
         if (!java.util.Set.of("waypoints", "waypoint dungeon", "quests", "arcana", "class", "fern", "fern return",
-                "leaderboard", "fern music", "craftsman").contains(command)) {
+                "fern minemas", "fern admin", "leaderboard", "fern music", "craftsman",
+                "minemas status", "minemas join", "minemas leaderboard", "minemas rewards",
+                "minemas party create", "minemas party accept", "minemas party decline",
+                "minemas party leave", "minemas party info").contains(command)
+                && !command.matches("minemas party invite [A-Za-z0-9_]{1,16}")) {
             player.sendSystemMessage(Component.literal("§cThat menu action is not available."));
             return;
         }
